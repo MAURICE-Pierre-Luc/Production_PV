@@ -176,7 +176,8 @@ body {
 
 .chart-container {
     padding: 25px;
-
+    position: relative;
+    height: 350px;
     background-color: white;
     border: 1px solid #ddd;
     border-radius: 10px;
