@@ -105,23 +105,6 @@ function emptyGraphs() {
     });
 }
 
-function ajouterPuissances() {
-
-    puissances.forEach(element => {
-        const option = document.createElement("option");
-
-        option.value = element;
-        option.textContent = `${element} kVA`;
-
-        listePuissanceRenta.appendChild(option);
-    });
-
-}
-
-listePuissanceRenta.addEventListener("change", (event) => {
-    puissanceChoisie = Number(event.target.value);
-    rentabilityView(puissanceChoisie)
-});
 
 document.getElementById('apply-period').addEventListener("click", async () => {
 
@@ -255,6 +238,25 @@ const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
 // Fonction pour la vue de rentabilite
 
 const listePuissanceRenta = document.getElementById('liste-puiss-renta');
+
+function ajouterPuissances() {
+
+    puissances.forEach(element => {
+        const option = document.createElement("option");
+
+        option.value = element;
+        option.textContent = `${element} kVA`;
+
+        listePuissanceRenta.appendChild(option);
+    });
+
+}
+
+listePuissanceRenta.addEventListener("change", (event) => {
+    puissanceChoisie = Number(event.target.value);
+    rentabilityView(puissanceChoisie)
+});
+
 
 function rentabilityView(puissance) {
 
