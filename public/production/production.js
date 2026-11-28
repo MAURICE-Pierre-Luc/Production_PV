@@ -222,6 +222,7 @@ const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
             legend: { position: 'bottom' },
@@ -371,6 +372,7 @@ const chartDailyIndividualPrice = new Chart(document.getElementById('chart-profi
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
             title: { display: true, text: 'Valeur de la consommation par jour' },
             legend: { position: 'bottom' },
@@ -397,7 +399,7 @@ const chartGlobalIndividualPrice = new Chart(document.getElementById('chart-mix-
         cutout: '65%',
         plugins: {
             title: { display: true, text: 'Répartition de la valeur de la consommation' },
-            legend: { position: 'bottom' },
+            legend: { position: 'right' },
             tooltip: { callbacks: { label: (c) => `${c.label} : ${c.parsed.toFixed(2)} €` } }
         }
     }
@@ -414,6 +416,7 @@ const chartCumulativeCost = new Chart(document.getElementById('chart-cumul'), {
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
             title: { display: true, text: 'Facture cumulée' },
@@ -534,6 +537,7 @@ const chartDailyConso = new Chart(document.getElementById('chart-conso-split'), 
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
             title: { display: true, text: 'Consommation par jour' },
             legend: { position: 'bottom' },
@@ -557,6 +561,7 @@ const chartDailyautoConso = new Chart(document.getElementById('chart-rate'), {
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
             title: { display: true, text: "Part de la consommation couverte par l'autoproduction" },
             legend: { display: false },
@@ -584,7 +589,7 @@ const chartOriginConso = new Chart(document.getElementById('chart-mix-auto'), {
         cutout: '65%',
         plugins: {
             title: { display: true, text: 'Origine de la consommation' },
-            legend: { position: 'bottom' },
+            legend: { position: 'right' },
             tooltip: { callbacks: { label: (c) => `${c.label} : ${c.parsed.toFixed(1)} kWh` } }
         }
     }
@@ -602,6 +607,7 @@ const chartBatterySOC = new Chart(document.getElementById('chart-soc'), {
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
             title: { display: true, text: 'État de charge de la batterie (SOC)' },
@@ -626,6 +632,7 @@ const chartBatterySOH = new Chart(document.getElementById('chart-soh'), {
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
             title: { display: true, text: 'Santé de la batterie (SOH)' },
             legend: { display: false },
