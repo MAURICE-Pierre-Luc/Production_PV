@@ -281,13 +281,13 @@ function rentabilityView(puissance) {
         dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
         dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
         dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
+        dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
 
 
         dailyProductionHP = Number(element.production.energieHP ?? 0);
         dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
         dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
         dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
-        dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
         dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
 
         tarifHC = Number(trouverTarif(element.dateJour, element.couleur, Number(puissance), "HC"));
@@ -427,7 +427,6 @@ const chartCumulativeCost = new Chart(document.getElementById('chart-cumul'), {
 });
 
 // Fonction pour la vue autonomie
-// Fonction pour la vue autonomie
 function autonomyView() {
 
     let labels = [];
@@ -448,14 +447,12 @@ function autonomyView() {
         dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
         dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
         dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
+        dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
 
         dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
         dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
         dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
-
-        // A adapter selon le nom réel des champs VE dans tes données
-        dailyVEHC = Number(element.consommation.energieVEHC ?? 0);
-        dailyVEHP = Number(element.consommation.energieVEHP ?? 0);
+        dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
 
         dailyConsommation = dailyConsommationHC + dailyConsommationHP;
         dailyImport = dailyImportHC + dailyImportHP;
