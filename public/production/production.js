@@ -86,7 +86,12 @@ function emptyGraphs() {
         chartGlobalView,
         chartDailyIndividualPrice,
         chartGlobalIndividualPrice,
-        chartCumulativeCost
+        chartCumulativeCost,
+        chartDailyConso,
+        chartDailyautoConso,
+        chartOriginConso,
+        chartBatterySOC,
+        chartBatterySOH
     ];
 
     charts.forEach(chart => {
@@ -100,6 +105,23 @@ function emptyGraphs() {
     });
 }
 
+function ajouterPuissances() {
+
+    puissances.forEach(element => {
+        const option = document.createElement("option");
+
+        option.value = element;
+        option.textContent = `${element} kVA`;
+
+        listePuissanceRenta.appendChild(option);
+    });
+
+}
+
+listePuissanceRenta.addEventListener("change", (event) => {
+    puissanceChoisie = Number(event.target.value);
+    rentabilityView(puissanceChoisie)
+});
 
 document.getElementById('apply-period').addEventListener("click", async () => {
 
@@ -122,7 +144,7 @@ document.getElementById('apply-period').addEventListener("click", async () => {
     autonomyView();
 })
 
-document.addEventListener("DOMContentLoaded",async () => {
+document.addEventListener("DOMContentLoaded", async () => {
     await getPuissances();
     ajouterPuissances();
 });
@@ -203,7 +225,6 @@ function globalView() {
     autoConsommationElement.textContent = Math.trunc((totalProduction / totalConsommation) * 100 * 100) / 100;
 
 }
-
 
 const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
     type: 'line',
@@ -336,25 +357,6 @@ function trouverTarif(dateRecherchee, couleurJour, puissance, typeHeure) {
     return element ? Number(element.tarif) : null;
 }
 
-function ajouterPuissances() {
-
-    puissances.forEach(element => {
-        const option = document.createElement("option");
-
-        option.value = element;
-        option.textContent = `${element} kVA`;
-
-        listePuissanceRenta.appendChild(option);
-    });
-
-}
-
-listePuissanceRenta.addEventListener("change", (event) => {
-    puissanceChoisie = Number(event.target.value);
-    rentabilityView(puissanceChoisie)
-});
-
-
 const chartDailyIndividualPrice = new Chart(document.getElementById('chart-profit-split'), {
     type: 'bar',
     data: {
@@ -423,6 +425,214 @@ const chartCumulativeCost = new Chart(document.getElementById('chart-cumul'), {
 });
 
 // Fonction pour la vue autonomie
+// Fonction pour la vue autonomie
 function autonomyView() {
 
+    let labels = [];
+    let dataAutoConsommation = [];
+    let dataReseau = [];
+    let dataVE = [];
+    let dataTaux = [];
+    let dataSOCMax = [];
+    let dataSOCMin = [];
+    let dataSOH = [];
+
+    let totalAutoConsommation = 0;
+    let totalReseau = 0;
+    let totalVE = 0;
+
+    dataPeriod.forEach(element => {
+
+        dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
+        dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
+        dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
+
+        dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
+        dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
+        dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
+
+        // A adapter selon le nom réel des champs VE dans tes données
+        dailyVEHC = Number(element.consommation.energieVEHC ?? 0);
+        dailyVEHP = Number(element.consommation.energieVEHP ?? 0);
+
+        dailyConsommation = dailyConsommationHC + dailyConsommationHP;
+        dailyImport = dailyImportHC + dailyImportHP;
+        dailyAutoConsommation = dailyAutoConsommationHC + dailyAutoConsommationHP;
+        dailyVE = dailyVEHC + dailyVEHP;
+
+        dailyTaux = dailyConsommation > 0 ? (dailyAutoConsommation / dailyConsommation) * 100 : 0;
+
+        // A adapter selon le nom réel des champs batterie dans tes données
+        dailySOCMax = Number(element.batterie?.socMax ?? 0);
+        dailySOCMin = Number(element.batterie?.socMin ?? 0);
+        dailySOH = Number(element.batterie?.soh ?? 0);
+
+        // Graphique journalier (barres empilées)
+        labels.push(element.dateJour);
+        dataAutoConsommation.push(Math.trunc(dailyAutoConsommation * 100) / 100);
+        dataReseau.push(Math.trunc(dailyImport * 100) / 100);
+        dataVE.push(Math.trunc(dailyVE * 100) / 100);
+
+        // Taux d'autoconsommation
+        dataTaux.push(Math.trunc(dailyTaux * 10) / 10);
+
+        // Batterie
+        dataSOCMax.push(dailySOCMax);
+        dataSOCMin.push(dailySOCMin);
+        dataSOH.push(dailySOH);
+
+        // Totaux pour le doughnut
+        totalAutoConsommation += dailyAutoConsommation;
+        totalReseau += dailyImport;
+        totalVE += dailyVE;
+
+    });
+
+    // Graphique : consommation par jour
+    chartDailyConso.data.labels = labels;
+    chartDailyConso.data.datasets[0].data = dataAutoConsommation;
+    chartDailyConso.data.datasets[1].data = dataReseau;
+    chartDailyConso.data.datasets[2].data = dataVE;
+    chartDailyConso.update();
+
+    // Graphique : part couverte par l'autoproduction
+    chartDailyautoConso.data.labels = labels;
+    chartDailyautoConso.data.datasets[0].data = dataTaux;
+    chartDailyautoConso.update();
+
+    // Graphique : origine de la consommation
+    chartOriginConso.data.datasets[0].data = [
+        Math.trunc(totalAutoConsommation * 100) / 100,
+        Math.trunc(totalReseau * 100) / 100,
+        Math.trunc(totalVE * 100) / 100
+    ];
+    chartOriginConso.update();
+
+    // Graphique : SOC
+    chartBatterySOC.data.labels = labels;
+    chartBatterySOC.data.datasets[0].data = dataSOCMax;
+    chartBatterySOC.data.datasets[1].data = dataSOCMin;
+    chartBatterySOC.update();
+
+    // Graphique : SOH
+    chartBatterySOH.data.labels = labels;
+    chartBatterySOH.data.datasets[0].data = dataSOH;
+    chartBatterySOH.update();
+
 }
+
+// Conso par Jour
+const chartDailyConso = new Chart(document.getElementById('chart-conso-split'), {
+    type: 'bar',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Autoconsommation', data: [], backgroundColor: '#e0a100' },
+            { label: 'Réseau', data: [], backgroundColor: '#b3402f' },
+            { label: 'VE', data: [], backgroundColor: '#7c4dab' }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: { display: true, text: 'Consommation par jour' },
+            legend: { position: 'bottom' },
+            tooltip: { callbacks: { label: (c) => `${c.dataset.label} : ${c.parsed.y.toFixed(1)} kWh` } }
+        },
+        scales: {
+            x: { stacked: true, ticks: { maxTicksLimit: 6 } },
+            y: { stacked: true, beginAtZero: true, title: { display: true, text: 'kWh' } }
+        }
+    }
+});
+
+// Conso couverte par AutoProd
+const chartDailyautoConso = new Chart(document.getElementById('chart-rate'), {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Autoconsommation', data: [], borderColor: '#2a7d46', backgroundColor: '#2a7d46', borderWidth: 2, pointRadius: 0 }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: { display: true, text: "Part de la consommation couverte par l'autoproduction" },
+            legend: { display: false },
+            tooltip: { callbacks: { label: (c) => `${c.parsed.y.toFixed(1)} %` } }
+        },
+        scales: {
+            x: { ticks: { maxTicksLimit: 6 } },
+            y: { min: 0, max: 100, title: { display: true, text: '%' } }
+        }
+    }
+});
+
+// Origine de la Consomation
+const chartOriginConso = new Chart(document.getElementById('chart-mix-auto'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Autoconsommation', 'Réseau', 'VE'],
+        datasets: [
+            { data: [], backgroundColor: ['#e0a100', '#b3402f', '#7c4dab'] }
+        ]
+    },
+    options: {
+        responsive: true,
+        cutout: '65%',
+        plugins: {
+            title: { display: true, text: 'Origine de la consommation' },
+            legend: { position: 'bottom' },
+            tooltip: { callbacks: { label: (c) => `${c.label} : ${c.parsed.toFixed(1)} kWh` } }
+        }
+    }
+});
+
+// Etat de charge de la batterie
+const chartBatterySOC = new Chart(document.getElementById('chart-soc'), {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'SOC max', data: [], borderColor: '#2a7d46', backgroundColor: '#2a7d46', borderWidth: 2, pointRadius: 0 },
+            { label: 'SOC min', data: [], borderColor: '#2b6cb0', backgroundColor: '#2b6cb0', borderWidth: 2, pointRadius: 0 }
+        ]
+    },
+    options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+            title: { display: true, text: 'État de charge de la batterie (SOC)' },
+            legend: { position: 'bottom' },
+            tooltip: { callbacks: { label: (c) => `${c.dataset.label} : ${c.parsed.y.toFixed(0)} %` } }
+        },
+        scales: {
+            x: { ticks: { maxTicksLimit: 6 } },
+            y: { min: 0, max: 100, title: { display: true, text: '%' } }
+        }
+    }
+});
+
+// Etat de santé de la batterie
+const chartBatterySOH = new Chart(document.getElementById('chart-soh'), {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'SOH', data: [], borderColor: '#2a7d46', backgroundColor: '#2a7d46', borderWidth: 2, pointRadius: 0 }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: { display: true, text: 'Santé de la batterie (SOH)' },
+            legend: { display: false },
+            tooltip: { callbacks: { label: (c) => `${c.parsed.y.toFixed(1)} %` } }
+        },
+        scales: {
+            x: { ticks: { maxTicksLimit: 6 } },
+            y: { beginAtZero: false, title: { display: true, text: '%' } }
+        }
+    }
+}); 
