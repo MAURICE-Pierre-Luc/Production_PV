@@ -8,7 +8,7 @@ let dataPeriod = [];
 
 let tarifPeriod = [];
 
-
+let puissances = [];
 
 
 
@@ -31,7 +31,7 @@ async function getDataPeriod(dateDebut, dateFin) {
             console.log(dataPeriod);
         }
     } catch (error) {
-        console.error("Erreur lors de la récupération des imports :", error);
+        console.error("Erreur lors de la récupération des données :", error);
     }
 }
 
@@ -54,7 +54,30 @@ async function getTarifsPeriod(dateDebut, dateFin) {
             console.log(tarifPeriod);
         }
     } catch (error) {
-        console.error("Erreur lors de la récupération des imports :", error);
+        console.error("Erreur lors de la récupération des tarifs :", error);
+    }
+}
+
+async function getPuissances() {
+    try {
+        const response = await fetch(`${API_LINK_TARIFS}/puissances`)
+        const resultat = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                resultat.message
+                || resultat.error
+                || `Erreur HTTP ${response.status}`
+            );
+        }
+        if (resultat.length === 0) {
+            console.log("La liste de tarifs est vide");
+        } else {
+            puissances = resultat;
+            console.log(puissances);
+        }
+    } catch (error) {
+        console.error("Erreur lors de la récupération des puissances :", error);
     }
 }
 
@@ -100,6 +123,7 @@ document.getElementById('apply-period').addEventListener("click", async () => {
 })
 
 document.addEventListener("DOMContentLoaded", () => {
+    getPuissances();
     ajouterPuissances();
 });
 
@@ -108,10 +132,6 @@ document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click',
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + btn.dataset.tab));
 }));
 
-
-function calculateData() {
-
-}
 
 
 // Fonction pour la vue globale
@@ -228,8 +248,8 @@ function rentabilityView(puissance) {
     let totalReseau = 0;
     let totalVE = 0;
 
-    cumulSans = 0;
-    cumulAvec = 0;
+    let cumulSans = 0;
+    let cumulAvec = 0;
 
 
     dataPeriod.forEach(element => {
@@ -318,8 +338,6 @@ function trouverTarif(dateRecherchee, couleurJour, puissance, typeHeure) {
 
 function ajouterPuissances() {
 
-    puissances = [...new Set(tarifPeriod.map(t => t.puissance))].filter(p => p !== null).sort((a, b) => a - b);
-
     puissances.forEach(element => {
         const option = document.createElement("option");
 
@@ -379,8 +397,6 @@ const chartGlobalIndividualPrice = new Chart(document.getElementById('chart-mix-
         }
     }
 });
-
-let cumulSans = 0, cumulAvec = 0;
 
 const chartCumulativeCost = new Chart(document.getElementById('chart-cumul'), {
     type: 'line',

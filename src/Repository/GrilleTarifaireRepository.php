@@ -66,5 +66,16 @@ class GrilleTarifaireRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+    public function findPuissancesDistinctes(): array
+    {
+        $result = $this->createQueryBuilder('g')
+            ->select('DISTINCT g.puissance')
+            ->andWhere('g.puissance IS NOT NULL')
+            ->orderBy('g.puissance', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map('intval', $result);
+    }
 
 }

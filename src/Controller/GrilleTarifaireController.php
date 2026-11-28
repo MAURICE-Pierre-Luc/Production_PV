@@ -65,4 +65,10 @@ class GrilleTarifaireController extends AbstractController
 
         return $this->json($data);
     }
+
+    #[Route('/api/grille-tarifaire/puissances', name: 'api_grille_tarifaire_puissances', methods: ['GET'])]
+    public function puissances(GrilleTarifaireRepository $repository): JsonResponse
+    {
+        return $this->json($repository->findPuissancesDistinctes());
+    }
 }
