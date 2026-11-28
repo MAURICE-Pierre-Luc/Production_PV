@@ -122,8 +122,8 @@ document.getElementById('apply-period').addEventListener("click", async () => {
     autonomyView();
 })
 
-document.addEventListener("DOMContentLoaded", () => {
-    getPuissances();
+document.addEventListener("DOMContentLoaded",async () => {
+    await getPuissances();
     ajouterPuissances();
 });
 
