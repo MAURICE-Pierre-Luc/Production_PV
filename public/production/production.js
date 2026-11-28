@@ -58,6 +58,25 @@ async function getTarifsPeriod(dateDebut, dateFin) {
     }
 }
 
+function emptyGraphs() {
+    const charts = [
+        chartGlobalView,
+        chartDailyIndividualPrice,
+        chartGlobalIndividualPrice,
+        chartCumulativeCost
+    ];
+
+    charts.forEach(chart => {
+        chart.data.labels = [];
+
+        chart.data.datasets.forEach(dataset => {
+            dataset.data = [];
+        });
+
+        chart.update();
+    });
+}
+
 
 document.getElementById('apply-period').addEventListener("click", async () => {
 
@@ -73,13 +92,16 @@ document.getElementById('apply-period').addEventListener("click", async () => {
     document.getElementById('chart-period').textContent = `${dateDebut} → ${dateFin}`;
     document.getElementById('selected-period').textContent = `${dateDebut} → ${dateFin}`;
 
+    emptyGraphs();
+
     globalView();
-    rentabilityView();
+    rentabilityView(6);
     autonomyView();
-    ajouterPuissances();
 })
 
-
+document.addEventListener("DOMContentLoaded", () => {
+    ajouterPuissances();
+});
 
 document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
@@ -261,7 +283,6 @@ function rentabilityView(puissance) {
     chartDailyIndividualPrice.data.datasets[0].data = dataAutoConsommation;
     chartDailyIndividualPrice.data.datasets[1].data = dataReseau;
     chartDailyIndividualPrice.data.datasets[2].data = dataVE;
-    chartDailyIndividualPrice.update();
 
     // Graphique : répartition globale
     chartGlobalIndividualPrice.data.datasets[0].data = [
@@ -269,14 +290,15 @@ function rentabilityView(puissance) {
         Math.trunc(totalReseau * 100) / 100,
         Math.trunc(totalVE * 100) / 100
     ];
-    chartGlobalIndividualPrice.update();
 
     // Graphique : facture cumulée
     chartCumulativeCost.data.labels = labels;
     chartCumulativeCost.data.datasets[0].data = dataCumulSans;
     chartCumulativeCost.data.datasets[1].data = dataCumulAvec;
-    chartCumulativeCost.update();
 
+    chartDailyIndividualPrice.update();
+    chartGlobalIndividualPrice.update();
+    chartCumulativeCost.update();
 }
 
 function trouverTarif(dateRecherchee, couleurJour, puissance, typeHeure) {
