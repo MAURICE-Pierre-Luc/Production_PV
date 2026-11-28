@@ -393,6 +393,7 @@ const chartGlobalIndividualPrice = new Chart(document.getElementById('chart-mix-
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         cutout: '65%',
         plugins: {
             title: { display: true, text: 'Répartition de la valeur de la consommation' },
@@ -579,6 +580,7 @@ const chartOriginConso = new Chart(document.getElementById('chart-mix-auto'), {
     },
     options: {
         responsive: true,
+        maintainAspectRatio: false,
         cutout: '65%',
         plugins: {
             title: { display: true, text: 'Origine de la consommation' },
