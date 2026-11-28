@@ -118,7 +118,7 @@ document.getElementById('apply-period').addEventListener("click", async () => {
     emptyGraphs();
 
     globalView();
-    rentabilityView(6);
+    rentabilityView(Number(listePuissanceRenta.value));
     autonomyView();
 })
 
