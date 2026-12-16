@@ -22,152 +22,161 @@ use App\Enum\CouleurJour;
 class VictronCsvProcessor
 {
 
+    private array $previousValues = [];                // key → previous kWh value
+    private array $previousPower = ['import' => null, 'consommation' => null];
+    private ?\DateTimeInterface $previousTimestampImport = null;
+    private ?\DateTimeInterface $previousTimestampConsommation = null;
+
     private string $projectDir;
 
     private ?string $previousDate = null;
 
-    private ?string $currentDate = null;
-
     private ?TypeHoraire $currentHourtype = null;
 
     private ?float $puissanceAc = null;
-    
     private ?float $puissanceDc = null;
 
-    private ?float $previousUserYield = null;
-    
-    private ?float $previousL1Energy = null;
-
-    private ?float $previousGridPower = null;
-
-    private ?float $previousConsoPower = null;
-
-    private ?float $previousForwardEnergy = null;
-
-    private ?\DateTime $previousTimestamp = null;
-
     private ?\DateTime $dateDebut = null;
-
     private ?\DateTime $dateFin = null;
 
     private ?\DateTimeZone $fuseau = null;
 
+    private ?array $plagesHoraires = [];
+
     private array $donneesJour;
 
-    private array $plagesHoraires = [];
+    private array $colonnesVoulues = 
+    [
+            // PRODUCTION_JOUR
+            [
+                'source' => 'Solar Charger [279]',
+                'mesure' => 'User yield',
+                'cible' => 'energie_prod',
+                'type' => 'kWh',
+            ],
+            [
+                'source' => 'PV Inverter [20]',
+                'mesure' => 'L1 Energy',
+                'cible' => 'energie_prod',
+                'type' => 'kWh',
+            ],
+            [
+                'source' => 'System overview [0]',
+                'mesure' => 'PV - AC-coupled on output L1',
+                'cible' => 'puissance_prod',
+                'type' => 'W',
+            ],
+            [
+                'source' => 'System overview [0]',
+                'mesure' => 'PV - DC-coupled',
+                'cible' => 'puissance_prod',
+                'type' => 'W',
+            ],
 
-    private array $colonnesVoulues = [ 
-        // PRODUCTION_JOUR
-        [
-            'source' => 'Solar Charger [279]',
-            'mesure' => 'User yield',
-            'cible' => 'energie_prod',
-        ],
-        [
-            'source' => 'PV Inverter [20]',
-            'mesure' => 'L1 Energy',
-            'cible' => 'energie_prod',
-        ],
-        [
-            'source' => 'System overview [0]',
-            'mesure' => 'PV - AC-coupled on output L1',
-            'cible' => 'puissance_prod',
-        ],
-        [
-            'source' => 'System overview [0]',
-            'mesure' => 'PV - DC-coupled',
-            'cible' => 'puissance_prod',
-        ],
+            // CONSOMMATION_JOUR
+            [
+                'source' => 'System overview [0]',
+                'mesure' => 'Grid L1',
+                'cible' => 'puissance_importe',
+                'type' => 'W',
+            ],
+            [
+                'source' => 'System overview [0]',
+                'mesure' => 'AC Consumption L1',
+                'cible' => 'puissance_consomme',
+                'type' => 'W',
+            ],
 
-        // CONSOMMATION_JOUR
-        [
-            'source' => 'System overview [0]',
-            'mesure' => 'Grid L1',
-            'cible' => 'energie_importe',
-        ],
-        [
-            'source' => 'System overview [0]',
-            'mesure' => 'AC Consumption L1',
-            'cible' => 'energie_consomme',
-        ],
+            // BATTERIE_JOUR
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'State of charge',
+                'cible' => 'batterie',
+                'type' => '%',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'State of health',
+                'cible' => 'batterie',
+                'type' => '%',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'Battery temperature',
+                'cible' => 'batterie',
+                'type' => 'C',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'Low voltage alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'Low battery temperature alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'High battery temperature alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'Cell Imbalance alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'High charge current alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'High discharge current alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'High charge temperature alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'Low charge temperature alarm',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            [
+                'source' => 'Battery Monitor [512]',
+                'mesure' => 'Internal Failure',
+                'cible' => 'batterie',
+                'type' => 'alarm',
+            ],
+            // VE_JOUR
+            [
+                'source' => 'EV Charging Station [40]',
+                'mesure' => 'Forward energy',
+                'cible' => 'ev',
+                'type' => 'kWh',
+            ],
+        ];
 
-        // BATTERIE_JOUR
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'State of charge',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'State of health',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'Battery temperature',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'Low voltage alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'Low battery temperature alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'High battery temperature alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'Cell Imbalance alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'High charge current alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'High discharge current alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'High charge temperature alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'Low charge temperature alarm',
-            'cible' => 'batterie',
-        ],
-        [
-            'source' => 'Battery Monitor [512]',
-            'mesure' => 'Internal Failure',
-            'cible' => 'batterie',
-        ],
-        // VE_JOUR
-        [
-            'source' => 'EV Charging Station [40]',
-            'mesure' => 'Forward energy',
-            'cible' => 'ev',
-        ],
-    ];
-
-    public function __construct(private ImportRepository $importRepository, KernelInterface $kernel, 
-    private GrilleTarifaireRepository $grilleTarifaireRepository, private JourRepository $jourRepository, private EntityManagerInterface $entityManager) {
-
+    public function __construct(private ImportRepository $importRepository, KernelInterface $kernel, private GrilleTarifaireRepository $grilleTarifaireRepository, private JourRepository $jourRepository, private EntityManagerInterface $entityManager)
+    {
         $this->projectDir = $kernel->getProjectDir();
         $this->donneesJour = $this->resetDonnesJour();
     }
 
-    private function resetDonnesJour(): array{
+    private function resetDonnesJour(): array
+    {
         return [
             'batterie' => [
                 'soc_min' => null,
@@ -198,44 +207,46 @@ class VictronCsvProcessor
         ];
     }
 
-    private function resetEtat(): void{
+    private function resetEtat(): void
+    {
         $this->previousDate = null;
-        $this->currentDate = null;
         $this->currentHourtype = null;
         $this->puissanceAc = null;
         $this->puissanceDc = null;
-        $this->previousUserYield = null;
-        $this->previousL1Energy = null;
-        $this->previousGridPower = null;
-        $this->previousConsoPower = null;
-        $this->previousForwardEnergy = null;
-        $this->previousTimestamp = null;
+
+        $this->previousValues = [];
+        $this->previousPower = ['import' => null, 'consommation' => null];
+        $this->previousTimestampImport = null;
+        $this->previousTimestampConsommation = null;
+
         $this->dateDebut = null;
         $this->dateFin = null;
         $this->plagesHoraires = [];
         $this->donneesJour = $this->resetDonnesJour();
     }
 
-    private function getFilePath(int $importId): string{
+    private function getFilePath(int $importId): string
+    {
         return $this->projectDir . '/var/imports/' . $importId . '.csv';
     }
 
-    private function getJourTempo(\DateTimeInterface $t): string {
+    private function getJourTempo(DateTimeInterface $t): string
+    {
         $jour = \DateTimeImmutable::createFromInterface($t);
 
         if ((int) $jour->format('G') < 6) {
             $jour = $jour->modify('-1 day');
         }
-
         return $jour->format('Y-m-d');
     }
 
-    private function getPlagesHoraires(string $date): array {
-        return $this->plagesHoraires[$date] ??= $this->grilleTarifaireRepository
-            ->trouverPlagesHoraires(new \DateTimeImmutable($date));
+    private function getPlagesHoraires(string $date): array
+    {
+        return $this->plagesHoraires[$date] ??= $this->grilleTarifaireRepository->trouverPlagesHoraires(new \DateTimeImmutable($date));
     }
 
-    private function getHourType(array $plages, string $heure): TypeHoraire {
+    private function getHourType(array $plages, string $heure): TypeHoraire
+    {
         foreach ($plages as $plage) {
             $deb = $plage['deb']->format('H:i:s');
             $fin = $plage['fin']->format('H:i:s');
@@ -243,16 +254,15 @@ class VictronCsvProcessor
             if ($fin === '00:00:00') {
                 $fin = '24:00:00'; // minuit = fin de journée
             }
-
             if ($heure >= $deb && $heure < $fin) {
                 return $plage['type'];
             }
         }
-
         return TypeHoraire::HP;
     }
 
-    private function extractDateTime(array $ligne, int $indexHorodatage): ?\DateTime {
+    private function extractDateTime(array $ligne, int $indexHorodatage): ?\DateTime
+    {
 
         $horodatage = $ligne[$indexHorodatage] ?? null;
 
@@ -265,62 +275,95 @@ class VictronCsvProcessor
         return \DateTime::createFromFormat('Y-m-d H:i:s', $horodatage, $this->fuseau) ?: null;
     }
 
-    private function getColonnesIndex(array $sources, array $mesures): array{
+    private function getColonnesIndex(array $sources, array $mesures): array
+    {
 
         $colonnesRetenues = [];
 
-        foreach ($sources as $index => $source) { 
+        foreach ($sources as $index => $source) {
             $mesure = $mesures[$index] ?? null;
 
             foreach ($this->colonnesVoulues as $colonneVoulue) {
 
-                if ( $source === $colonneVoulue['source'] && $mesure === $colonneVoulue['mesure'] ) {
+                if (trim($source) === trim($colonneVoulue['source']) && trim($mesure) === trim($colonneVoulue['mesure'])) {
                     $colonnesRetenues[$index] = $colonneVoulue;
                     break;
-                } 
+                }
             }
         }
         return $colonnesRetenues;
-
     }
 
-    private function getTempoColor(\DateTimeInterface $date): CouleurJour {
+    private function getTempoColor(DateTimeInterface $date): CouleurJour
+    {
 
-        $url  = 'https://www.api-couleur-tempo.fr/api/jourTempo/' . $date->format('Y-m-d');
+        $url = 'https://www.api-couleur-tempo.fr/api/jourTempo/' . $date->format('Y-m-d');
         $json = @file_get_contents($url);
         $data = $json !== false ? json_decode($json, true) : null;
 
         return match ($data['codeJour'] ?? 0) {
-            1       => CouleurJour::BLEU,
-            2       => CouleurJour::BLANC,
-            3       => CouleurJour::ROUGE,
+            1 => CouleurJour::BLEU,
+            2 => CouleurJour::BLANC,
+            3 => CouleurJour::ROUGE,
             default => CouleurJour::INCONNU,
         };
     }
 
-    public function traiterCSV(int $importId): array {
+    private function handleColumn(array $colonneInfo, mixed $value, DateTimeInterface $timestamp): void
+    {
+        // Cast numeric values – the CSV reader returns strings
+        if (is_numeric($value)) {
+            $numeric = (float) $value;
+        } else {
+            $numeric = $value;          // alarms stay as string
+        }
+
+        switch ($colonneInfo['type']) {
+            case 'kWh':
+                $this->handleKwh($colonneInfo, $numeric);
+                break;
+
+            case 'W':
+                $this->handleW($colonneInfo, $numeric, $timestamp);
+                break;
+
+            case '%':
+            case 'C':
+                // battery SOC / SOH / temperature
+                if (is_numeric($value)) {
+                    $this->handleBattery($colonneInfo, (float) $value);
+                }
+                break;
+
+            case 'alarm':
+                $this->handleAlarm($colonneInfo, $value);
+                break;
+        }
+    }
+
+    public function traiterCSV(int $importId): array
+    {
 
         $chemin = $this->getFilePath($importId);
 
         if (!is_readable($chemin)) {
-            throw new \RuntimeException('Impossible d\'ouvrir le fichier CSV.');
+            throw new \RuntimeException('Impossible d\'ouvrir le fichier CSV, le chemin n\'existe pas.');
         }
 
         $fichier = fopen($chemin, 'r');
 
         if ($fichier === false) {
-            throw new \RuntimeException('Impossible d\'ouvrir le fichier CSV.');
+            throw new \RuntimeException('Impossible d\'ouvrir le fichier CSV, echec d\'ouverutre du fichier.');
         }
 
         $sources = fgetcsv($fichier, null, ',', '"', ''); // On charge la ligne des sources de meusure des données
-
         $mesures = fgetcsv($fichier, null, ',', '"', ''); // On charge la ligne des mesures
 
 
         //Si il nous manque l'une ou l'autres des lignes on ne peut pas identifier les colonnes correctement donc on annule le traitement du fichier
         if ($sources === false || $mesures === false) {
-            fclose($fichier); 
-            throw new \RuntimeException( 'Le fichier CSV ne contient pas les en-têtes attendues.' ); 
+            fclose($fichier);
+            throw new \RuntimeException('Le fichier CSV ne contient pas les en-têtes attendues.');
         }
 
         $colonnesRetenues = $this->getColonnesIndex($sources, $mesures);
@@ -335,86 +378,68 @@ class VictronCsvProcessor
 
         fgetcsv($fichier, null, ',', '"', ''); // On saute la ligne avec les unités
 
+        $prevDay = null;
+        $currentPlages = [];
+
         $this->resetEtat();
 
-        $indexHorodatage = 0 ;
-        
+        $indexHorodatage = 0;
+
         while (($ligne = fgetcsv($fichier, null, ',', '"', '')) !== false) {
 
             $timestamp = $this->extractDateTime($ligne, $indexHorodatage);
-
-            $this->puissanceAc = null;
-            $this->puissanceDc = null;  
-
             if ($timestamp === null) {
                 continue;
             }
 
-            $this->currentDate = $this->getJourTempo($timestamp); 
-            $this->dateFin = $timestamp;
+            // The day (in the Victron sense: midnight is 06:00)
+            $day = $this->getJourTempo($timestamp);
 
+            /* ---- Detect a new calendar day ------------------- */
+            if ($prevDay !== null && $day !== $prevDay) {
+                // We have finished a full day thus we persist it
+                $this->previousDate = $prevDay;
+                $this->sauvegarderJour();
+
+                // Reset everything that is per‑day
+                $this->donneesJour = $this->resetDonnesJour();
+                $this->previousValues = [];        // if you keep the generic prev‑value array
+                $this->puissanceAc = null;
+                $this->puissanceDc = null;
+
+                /* Reset *local* variables that belong to a day */
+                $currentPlages = [];               // we’ll fill it again below
+            }
+            /* -------------------------------------------------- */
+
+            // Keep the timestamp of the first line (used for return)
             if ($this->dateDebut === null) {
                 $this->dateDebut = $timestamp;
             }
 
-            $heure = $timestamp->format('H:i:s');
+            // Update last processed timestamp
+            $this->dateFin = $timestamp;
 
-            if ($this->previousDate === null) {
-                
-                $this->previousDate = $this->currentDate;
-
-                $this->plagesHoraires = $this->getPlagesHoraires($timestamp->format('Y-m-d'));
+            // Hour type calculation – uses *local* cache if available
+            if (!$currentPlages) {
+                $currentPlages = $this->getPlagesHoraires($timestamp->format('Y-m-d'));
             }
-            elseif ($this->currentDate !== $this->previousDate) {
+            $this->currentHourtype = $this->getHourType($currentPlages, $timestamp->format('H:i:s'));
 
-                $this->sauvegarderJour();
-
-                $this->previousDate = $this->currentDate;
-
-                $this->plagesHoraires = $this->getPlagesHoraires($timestamp->format('Y-m-d'));
-
-                $this->donneesJour = $this->resetDonnesJour();
-
-                $this->previousUserYield = null;
-                $this->previousL1Energy = null;
-                $this->previousForwardEnergy = null;
-                $this->previousGridPower = null;
-                $this->previousConsoPower = null;
-                $this->previousTimestamp = null;
-            }
-
-            $this->currentHourtype = $this->getHourType($this->plagesHoraires, $heure);
 
             foreach ($colonnesRetenues as $index => $colonneInfo) {
-
                 $valeur = $ligne[$index] ?? null;
-
                 if ($valeur === null || $valeur === '') {
                     continue;
                 }
-
-                if ($colonneInfo['cible'] === 'energie_prod') {
-                    $this->traiterProduction( $colonneInfo['source'], (float) $valeur);
-                }
-                elseif ($colonneInfo['cible'] === 'puissance_prod') {
-                    $this->traiterPuissanceProduction($colonneInfo['mesure'], (float) $valeur, $heure);
-                }
-                elseif ($colonneInfo['cible'] === 'energie_importe') {
-                    $this->traiterEnergieImporte( (float) $valeur, $timestamp);
-                }
-                elseif ($colonneInfo['cible'] === 'energie_consomme') {
-                    $this->traiterConsommationTotale( (float) $valeur, $timestamp);
-                }
-                elseif ($colonneInfo['cible'] === 'batterie') {
-                    $this->traiterBatterie( $colonneInfo['mesure'], $valeur);
-                }
-                elseif ($colonneInfo['cible'] === 'ev') { 
-                    $this->traiterVE( (float) $valeur);
-                }
+                $this->handleColumn($colonneInfo, $valeur, $timestamp);
             }
+            $prevDay = $day;
         }
 
-        if ($this->previousDate !== null) {
+        // Persist the *last* day after the loop ends
+        if ($prevDay !== null) {
+            $this->previousDate = $prevDay;
             $this->sauvegarderJour();
         }
 
@@ -426,190 +451,154 @@ class VictronCsvProcessor
         ];
     }
 
-    private function traiterProduction(string $source, float $valeur): void{
+    private function handleKwh(array $info, float $value): void
+    {
+        // Production from Solar Charger or PV Inverter
+        if ($info['cible'] === 'energie_prod') {
+            $key = $info['source'];              // e.g. "Solar Charger [279]"
+            $prev = $this->previousValues[$key] ?? null;
 
-        if ($source === 'Solar Charger [279]') {
+            if ($prev !== null) {
+                $diff = $value - $prev;
+                if ($diff >= 0) {
+                    $bucket = $this->currentHourtype === TypeHoraire::HC
+                        ? 'energie_prod_hc' : 'energie_prod_hp';
+                    $this->donneesJour['production'][$bucket] += $diff;
+                }
+            }
 
-            if ($this->previousUserYield !== null) {
+            // remember the current value for the next row
+            $this->previousValues[$key] = $value;
+        }
 
-                $difference = $valeur - $this->previousUserYield;
+        // Forward energy from EV charger
+        if ($info['cible'] === 'ev') {
+            $prev = $this->previousValues['forward_energy'] ?? null;
 
-                if ($difference >= 0) {
+            if ($prev !== null) {
+                $diff = $value - $prev;
+                if ($diff >= 0) {
+                    $bucket = $this->currentHourtype === TypeHoraire::HC
+                        ? 'energie_hc' : 'energie_hp';
+                    $this->donneesJour['ve'][$bucket] += $diff;
+                }
+            }
 
-                    if ($this->currentHourtype === TypeHoraire::HC) {
-                        $this->donneesJour['production']['energie_prod_hc'] += $difference;
-                    } elseif ($this->currentHourtype === TypeHoraire::HP) {
-                        $this->donneesJour['production']['energie_prod_hp'] += $difference;
+            $this->previousValues['forward_energy'] = $value;
+        }
+    }
+
+    private function handleW(array $info, float $value, DateTimeInterface $timestamp): void
+    {
+        switch ($info['cible']) {
+            case 'puissance_importe':
+                $this->integrateAndAccumulate(
+                    currentPower: $value,
+                    timestamp: $timestamp,
+                    previousPower: $this->previousPower['import'],
+                    previousTimestamp: $this->previousTimestampImport,
+                    accumulator: fn(float $energy) => (
+                        $this->currentHourtype === TypeHoraire::HC
+                        ? $this->donneesJour['import']['energie_importe_hc'] += $energy
+                        : $this->donneesJour['import']['energie_importe_hp'] += $energy
+                    )
+                );
+                $this->previousPower['import'] = $value;
+                $this->previousTimestampImport = $timestamp;
+                break;
+
+            case 'puissance_consomme':
+                $this->integrateAndAccumulate(
+                    currentPower: $value,
+                    timestamp: $timestamp,
+                    previousPower: $this->previousPower['consommation'],
+                    previousTimestamp: $this->previousTimestampConsommation,
+                    accumulator: fn(float $energy) => (
+                        $this->currentHourtype === TypeHoraire::HC
+                        ? $this->donneesJour['consommation']['energie_consommee_hc'] += $energy
+                        : $this->donneesJour['consommation']['energie_consommee_hp'] += $energy
+                    )
+                );
+                $this->previousPower['consommation'] = $value;
+                $this->previousTimestampConsommation = $timestamp;
+                break;
+
+            case 'puissance_prod':
+                // AC / DC coupling – keep the current values until both are known
+                if ($info['mesure'] === 'PV - AC-coupled on output L1') {
+                    $this->puissanceAc = $value;
+                } elseif ($info['mesure'] === 'PV - DC-coupled') {
+                    $this->puissanceDc = $value;
+                }
+
+                if ($this->puissanceAc !== null && $this->puissanceDc !== null) {
+                    $total = $this->puissanceAc + $this->puissanceDc;
+                    if ($total > $this->donneesJour['production']['puissance_max']) {
+                        $this->donneesJour['production']['puissance_max'] = $total;
+                        // store the time as a string – the original code used this format
+                        $this->donneesJour['production']['heure_puissance_max'] =
+                            $timestamp->format('H:i:s');
                     }
                 }
-            }
-
-            $this->previousUserYield = $valeur;
-        }
-
-        elseif ($source === 'PV Inverter [20]') {
-
-            if ($this->previousL1Energy !== null) {
-
-                $difference = $valeur - $this->previousL1Energy;
-
-                if ($difference >= 0) {
-
-                    if ($this->currentHourtype === TypeHoraire::HC) {
-                        $this->donneesJour['production']['energie_prod_hc'] += $difference;
-                    } elseif ($this->currentHourtype === TypeHoraire::HP) {
-                        $this->donneesJour['production']['energie_prod_hp'] += $difference;
-                    }
-                }
-            }
-
-            $this->previousL1Energy = $valeur;
+                break;
         }
     }
 
-    private function traiterPuissanceProduction(string $mesure, float $valeur, string $heure): void {
-
-        if ($mesure === 'PV - AC-coupled on output L1') {
-            $this->puissanceAc = $valeur;
-        } elseif ($mesure === 'PV - DC-coupled') {
-            $this->puissanceDc = $valeur;
-        }
-
-        if ($this->puissanceAc !== null && $this->puissanceDc !== null) {
-            $puissanceTotale = $this->puissanceAc + $this->puissanceDc;
-
-            if ($puissanceTotale > $this->donneesJour['production']['puissance_max']) {
-                $this->donneesJour['production']['puissance_max'] = $puissanceTotale;
-                $this->donneesJour['production']['heure_puissance_max'] = $heure;
-            }
-        }
-    }
-
-    private function traiterEnergieImporte(float $puissance, \DateTime $timestamp): void{
-
-        if ($this->previousGridPower !== null && $this->previousTimestamp !== null) {
-
-            $dureeSecondes = $timestamp->getTimestamp() - $this->previousTimestamp->getTimestamp();
-
-            if ($dureeSecondes > 0) {
-
-                $puissancePrecedente = max(0, $this->previousGridPower);
-                $puissanceActuelle = max(0, $puissance);
-
-                $puissanceMoyenne = ( $puissancePrecedente + $puissanceActuelle ) / 2;
-
-                // Puissance en W -> énergie en kWh
-                $energie = ($puissanceMoyenne * $dureeSecondes) / 3600000;
-
-                if ($this->currentHourtype === TypeHoraire::HC) {
-
-                    $this->donneesJour['import']['energie_importe_hc'] += $energie;
-
-                } elseif ($this->currentHourtype === TypeHoraire::HP) {
-
-                    $this->donneesJour['import']['energie_importe_hp'] += $energie;
-                }
-            }
-        }
-
-        $this->previousGridPower = $puissance;
-        $this->previousTimestamp = $timestamp;
-    }
-
-    private function traiterConsommationTotale(float $puissance, \DateTime $timestamp): void{
-
-        if ($this->previousConsoPower !== null && $this->previousTimestamp !== null) {
-
-            $dureeSecondes = $timestamp->getTimestamp() - $this->previousTimestamp->getTimestamp();
-
-            if ($dureeSecondes > 0) {
-
-                $puissancePrecedente = max(0, $this->previousConsoPower);
-                $puissanceActuelle = max(0, $puissance);
-
-                $puissanceMoyenne = ( $puissancePrecedente + $puissanceActuelle ) / 2;
-
-                // Puissance en W -> énergie en kWh
-                $energie = ($puissanceMoyenne * $dureeSecondes) / 3600000;
-
-                if ($this->currentHourtype === TypeHoraire::HC) {
-
-                    $this->donneesJour['consommation']['energie_consommee_hc'] += $energie;
-
-                } elseif ($this->currentHourtype === TypeHoraire::HP) {
-
-                    $this->donneesJour['consommation']['energie_consommee_hp'] += $energie;
-                }
-            }
-        }
-
-        $this->previousConsoPower = $puissance;
-    }
-
-    private function traiterBatterie(string $mesure, mixed $valeur): void{
-
-        switch ($mesure) {
+    private function handleBattery(array $info, float $value): void
+    {
+        switch ($info['mesure']) {
             case 'State of charge':
-                $soc = (float) $valeur;
+                $this->donneesJour['batterie']['soc_min'] =
+                    $this->donneesJour['batterie']['soc_min'] === null ? $value : min($this->donneesJour['batterie']['soc_min'], $value);
 
-                if (
-                    $this->donneesJour['batterie']['soc_min'] === null
-                    || $soc < $this->donneesJour['batterie']['soc_min']
-                ) {
-                    $this->donneesJour['batterie']['soc_min'] = $soc;
-                }
-
-                if (
-                    $this->donneesJour['batterie']['soc_max'] === null
-                    || $soc > $this->donneesJour['batterie']['soc_max']
-                ) {
-                    $this->donneesJour['batterie']['soc_max'] = $soc;
-                }
+                $this->donneesJour['batterie']['soc_max'] =
+                    $this->donneesJour['batterie']['soc_max'] === null ? $value : max($this->donneesJour['batterie']['soc_max'], $value);
                 break;
 
             case 'State of health':
-                $this->donneesJour['batterie']['soh'] = (float) $valeur;
+                $this->donneesJour['batterie']['soh'] = $value;
                 break;
 
             case 'Battery temperature':
-                $temperature = (float) $valeur;
+                $this->donneesJour['batterie']['temp_min'] =
+                    $this->donneesJour['batterie']['temp_min'] === null ? $value : min($this->donneesJour['batterie']['temp_min'], $value);
 
-                if ($this->donneesJour['batterie']['temp_min'] === null|| $temperature < $this->donneesJour['batterie']['temp_min']) {
-                    $this->donneesJour['batterie']['temp_min'] = $temperature;
-                }
-                if ($this->donneesJour['batterie']['temp_max'] === null || $temperature > $this->donneesJour['batterie']['temp_max']) {
-                    $this->donneesJour['batterie']['temp_max'] = $temperature;
-                }
-                break;
-
-            default:
-                // Colonne d'alarme
-                if ($valeur !== 'No alarm') {
-                    $this->donneesJour['batterie']['nb_alarmes']++;
-                }
+                $this->donneesJour['batterie']['temp_max'] =
+                    $this->donneesJour['batterie']['temp_max'] === null ? $value : max($this->donneesJour['batterie']['temp_max'], $value);
                 break;
         }
     }
 
-    private function traiterVE( float $forwardEnergy): void {
-        
-        if ($this->previousForwardEnergy !== null) {
+    private function handleAlarm(array $info, mixed $value): void
+    {
 
-            $difference = $forwardEnergy - $this->previousForwardEnergy;
+        if ($value !== 'No alarm') {
+            $this->donneesJour['batterie']['nb_alarmes']++;
+        }
+    }
 
-            if ($difference >= 0) {
-                if ($this->currentHourtype === TypeHoraire::HC) {
-                    $this->donneesJour['ve']['energie_hc'] += $difference;
-                } elseif ($this->currentHourtype === TypeHoraire::HP) {
-                    $this->donneesJour['ve']['energie_hp'] += $difference;
-                }
-            }
+    // Generic helper for the W to kWh conversion.
+    private function integrateAndAccumulate(float $currentPower, DateTimeInterface $timestamp, ?float $previousPower, ?DateTimeInterface $previousTimestamp, callable $accumulator): void
+    {
+        if ($previousPower === null || $previousTimestamp === null) {
+            return;
         }
 
-        $this->previousForwardEnergy = $forwardEnergy;
+        $seconds = $timestamp->getTimestamp() - $previousTimestamp->getTimestamp();
+        if ($seconds <= 0) {
+            return; // safety guard – should never happen with a correct CSV
+        }
+
+        $avg = ($currentPower + $previousPower) / 2;
+        $energy = ($avg * $seconds) / 3600000; // kWh
+
+        // callback lets the caller decide where to put the value
+        ($accumulator)($energy);
     }
-    
-    private function sauvegarderJour(): void{
+
+
+    private function sauvegarderJour(): void
+    {
 
         $date = \DateTime::createFromFormat('!Y-m-d', $this->previousDate);
 
@@ -637,20 +626,20 @@ class VictronCsvProcessor
         // Production solaire
         $jour->setProductionEnergieHC(
             $this->donneesJour['production']['energie_prod_hc'] !== null
-                ? (string) $this->donneesJour['production']['energie_prod_hc']
-                : null
+            ? (string) $this->donneesJour['production']['energie_prod_hc']
+            : null
         );
 
         $jour->setProductionEnergieHP(
             $this->donneesJour['production']['energie_prod_hp'] !== null
-                ? (string) $this->donneesJour['production']['energie_prod_hp']
-                : null
+            ? (string) $this->donneesJour['production']['energie_prod_hp']
+            : null
         );
 
         $jour->setProductionPuissanceMax(
             $this->donneesJour['production']['puissance_max'] !== null
-                ? (string) $this->donneesJour['production']['puissance_max']
-                : null
+            ? (string) $this->donneesJour['production']['puissance_max']
+            : null
         );
 
         if ($this->donneesJour['production']['heure_puissance_max'] !== null) {
@@ -667,58 +656,58 @@ class VictronCsvProcessor
         // Consommation du réseau
         $jour->setEnergieImporteeHC(
             $this->donneesJour['import']['energie_importe_hc'] !== null
-                ? (string) $this->donneesJour['import']['energie_importe_hc']
-                : null
+            ? (string) $this->donneesJour['import']['energie_importe_hc']
+            : null
         );
 
         $jour->setEnergieImporteeHP(
             $this->donneesJour['import']['energie_importe_hp'] !== null
-                ? (string) $this->donneesJour['import']['energie_importe_hp']
-                : null
+            ? (string) $this->donneesJour['import']['energie_importe_hp']
+            : null
         );
 
         // Consommation de la maison
         $jour->setEnergieConsommeeHC(
             $this->donneesJour['consommation']['energie_consommee_hc'] !== null
-                ? (string) $this->donneesJour['consommation']['energie_consommee_hc']
-                : null
+            ? (string) $this->donneesJour['consommation']['energie_consommee_hc']
+            : null
         );
 
         $jour->setEnergieConsommeeHP(
             $this->donneesJour['consommation']['energie_consommee_hp'] !== null
-                ? (string) $this->donneesJour['consommation']['energie_consommee_hp']
-                : null
+            ? (string) $this->donneesJour['consommation']['energie_consommee_hp']
+            : null
         );
 
         // Batterie
         $jour->setSocMin(
             $this->donneesJour['batterie']['soc_min'] !== null
-                ? (string) $this->donneesJour['batterie']['soc_min']
-                : null
+            ? (string) $this->donneesJour['batterie']['soc_min']
+            : null
         );
 
         $jour->setSocMax(
             $this->donneesJour['batterie']['soc_max'] !== null
-                ? (string) $this->donneesJour['batterie']['soc_max']
-                : null
+            ? (string) $this->donneesJour['batterie']['soc_max']
+            : null
         );
 
         $jour->setSoh(
             $this->donneesJour['batterie']['soh'] !== null
-                ? (string) $this->donneesJour['batterie']['soh']
-                : null
+            ? (string) $this->donneesJour['batterie']['soh']
+            : null
         );
 
         $jour->setTemperatureMin(
             $this->donneesJour['batterie']['temp_min'] !== null
-                ? (string) $this->donneesJour['batterie']['temp_min']
-                : null
+            ? (string) $this->donneesJour['batterie']['temp_min']
+            : null
         );
 
         $jour->setTemperatureMax(
             $this->donneesJour['batterie']['temp_max'] !== null
-                ? (string) $this->donneesJour['batterie']['temp_max']
-                : null
+            ? (string) $this->donneesJour['batterie']['temp_max']
+            : null
         );
 
         $jour->setNbAlarmes(
@@ -728,18 +717,17 @@ class VictronCsvProcessor
         // Recharge du véhicule électrique
         $jour->setVeEnergieHC(
             $this->donneesJour['ve']['energie_hc'] !== null
-                ? (string) $this->donneesJour['ve']['energie_hc']
-                : null
+            ? (string) $this->donneesJour['ve']['energie_hc']
+            : null
         );
 
         $jour->setVeEnergieHP(
             $this->donneesJour['ve']['energie_hp'] !== null
-                ? (string) $this->donneesJour['ve']['energie_hp']
-                : null
+            ? (string) $this->donneesJour['ve']['energie_hp']
+            : null
         );
 
         $this->entityManager->persist($jour);
         $this->entityManager->flush();
     }
-
 }
