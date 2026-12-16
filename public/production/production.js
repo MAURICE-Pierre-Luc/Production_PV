@@ -1,84 +1,65 @@
-
-
 const API_LINK_JOUR = "/api/jour";
 
 const API_LINK_TARIFS = "/api/grille-tarifaire";
 
 let dataPeriod = [];
-
 let tarifPeriod = [];
-
 let puissances = [];
 
-
-
 async function getDataPeriod(dateDebut, dateFin) {
-    try {
-        const response = await fetch(`${API_LINK_JOUR}/period?dateDebut=${dateDebut}&dateFin=${dateFin}`)
-        const resultat = await response.json();
 
-        if (!response.ok) {
-            throw new Error(
-                resultat.message
-                || resultat.error
-                || `Erreur HTTP ${response.status}`
-            );
-        }
-        if (resultat.length === 0) {
-            console.log("La liste des jours est vide");
-        } else {
-            dataPeriod = resultat;
-            console.log(dataPeriod);
-        }
-    } catch (error) {
-        console.error("Erreur lors de la récupération des données :", error);
+    const response = await fetch(`${API_LINK_JOUR}/period?dateDebut=${dateDebut}&dateFin=${dateFin}`)
+    const resultat = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            resultat.message
+            || resultat.error
+            || `Erreur HTTP ${response.status}`
+        );
     }
+    if (resultat.length === 0) {
+        console.log("La liste des jours est vide");
+    }
+    console.log(resultat);
+    return resultat;
 }
 
 async function getTarifsPeriod(dateDebut, dateFin) {
-    try {
-        const response = await fetch(`${API_LINK_TARIFS}/period?dateDebut=${dateDebut}&dateFin=${dateFin}`)
-        const resultat = await response.json();
+    const response = await fetch(`${API_LINK_TARIFS}/period?dateDebut=${dateDebut}&dateFin=${dateFin}`)
+    const resultat = await response.json();
 
-        if (!response.ok) {
-            throw new Error(
-                resultat.message
-                || resultat.error
-                || `Erreur HTTP ${response.status}`
-            );
-        }
-        if (resultat.length === 0) {
-            console.log("La liste de tarifs est vide");
-        } else {
-            tarifPeriod = resultat;
-            console.log(tarifPeriod);
-        }
-    } catch (error) {
-        console.error("Erreur lors de la récupération des tarifs :", error);
+    if (!response.ok) {
+        throw new Error(
+            resultat.message
+            || resultat.error
+            || `Erreur HTTP ${response.status}`
+        );
     }
+    if (resultat.length === 0) {
+        console.log("La liste de tarifs est vide");
+    }
+    console.log(resultat);
+    return resultat;
 }
 
 async function getPuissances() {
-    try {
-        const response = await fetch(`${API_LINK_TARIFS}/puissances`)
-        const resultat = await response.json();
+    const response = await fetch(`${API_LINK_TARIFS}/puissances`)
+    const resultat = await response.json();
 
-        if (!response.ok) {
-            throw new Error(
-                resultat.message
-                || resultat.error
-                || `Erreur HTTP ${response.status}`
-            );
-        }
-        if (resultat.length === 0) {
-            console.log("La liste de tarifs est vide");
-        } else {
-            puissances = resultat;
-            console.log(puissances);
-        }
-    } catch (error) {
-        console.error("Erreur lors de la récupération des puissances :", error);
+    if (!response.ok) {
+        throw new Error(
+            resultat.message
+            || resultat.error
+            || `Erreur HTTP ${response.status}`
+        );
     }
+    if (resultat.length === 0) {
+        console.log("La liste de tarifs est vide");
+    }
+    console.log(resultat);
+    return resultat;
+
 }
 
 function emptyGraphs() {
@@ -88,7 +69,7 @@ function emptyGraphs() {
         chartGlobalIndividualPrice,
         chartCumulativeCost,
         chartDailyConso,
-        chartDailyautoConso,
+        chartDailyAutoConso,
         chartOriginConso,
         chartBatterySOC,
         chartBatterySOH
@@ -107,29 +88,44 @@ function emptyGraphs() {
 
 
 document.getElementById('apply-period').addEventListener("click", async () => {
+    try {
+        let dateDebut = document.getElementById('start-date').value;
+        let dateFin = document.getElementById('end-date').value;
 
-    var dateDebut = document.getElementById('start-date').value;
-    var dateFin = document.getElementById('end-date').value;
+        if (!dateDebut || !dateFin || dateDebut > dateFin) {
+            console.error("Période invalide");
+            return;
+        }
 
-    await getDataPeriod(dateDebut, dateFin);
-    await getTarifsPeriod(dateDebut, dateFin);
+        const [nouvellesDonnees, nouveauxTarifs] = await Promise.all([getDataPeriod(dateDebut, dateFin), getTarifsPeriod(dateDebut, dateFin)]);
 
-    dateDebut = new Date(dateDebut).toLocaleDateString('fr-FR');
-    dateFin = new Date(dateFin).toLocaleDateString('fr-FR');
+        dataPeriod = nouvellesDonnees;
+        tarifPeriod = nouveauxTarifs;
 
-    document.getElementById('chart-period').textContent = `${dateDebut} → ${dateFin}`;
-    document.getElementById('selected-period').textContent = `${dateDebut} → ${dateFin}`;
+        dateDebut = new Date(dateDebut).toLocaleDateString('fr-FR');
+        dateFin = new Date(dateFin).toLocaleDateString('fr-FR');
 
-    emptyGraphs();
+        document.getElementById('chart-period').textContent = `${dateDebut} → ${dateFin}`;
+        document.getElementById('selected-period').textContent = `${dateDebut} → ${dateFin}`;
 
-    globalView();
-    rentabilityView(Number(listePuissanceRenta.value));
-    autonomyView();
+        emptyGraphs();
+
+        globalView(dataPeriod);
+        rentabilityView(dataPeriod, tarifPeriod, Number(listePuissanceRenta.value));
+        autonomyView(dataPeriod);
+
+    } catch (error) {
+        console.error(error);
+    }
 })
 
 document.addEventListener("DOMContentLoaded", async () => {
-    await getPuissances();
-    ajouterPuissances();
+    try {
+        puissances = await getPuissances();
+        ajouterPuissances(puissances);
+    } catch (error) {
+        console.error(error);
+    }
 });
 
 document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click', () => {
@@ -140,7 +136,7 @@ document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click',
 
 
 // Fonction pour la vue globale
-function globalView() {
+function globalView(dataPeriod) {
 
     chartGlobalView.data.datasets.forEach(dataset => { dataset.data = []; });
 
@@ -240,26 +236,7 @@ const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
 
 const listePuissanceRenta = document.getElementById('liste-puiss-renta');
 
-function ajouterPuissances() {
-
-    puissances.forEach(element => {
-        const option = document.createElement("option");
-
-        option.value = element;
-        option.textContent = `${element} kVA`;
-
-        listePuissanceRenta.appendChild(option);
-    });
-
-}
-
-listePuissanceRenta.addEventListener("change", (event) => {
-    puissanceChoisie = Number(event.target.value);
-    rentabilityView(puissanceChoisie)
-});
-
-
-function rentabilityView(puissance) {
+function rentabilityView(dataPeriod, tarifPeriod, puissance) {
 
     let labels = [];
     let dataAutoConsommation = [];
@@ -278,28 +255,28 @@ function rentabilityView(puissance) {
 
     dataPeriod.forEach(element => {
 
-        dailyProductionHC = Number(element.production.energieHC ?? 0);
-        dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
-        dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
-        dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
-        dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
+        const dailyProductionHC = Number(element.production.energieHC ?? 0);
+        const dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
+        const dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
+        const dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
+        const dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
 
 
-        dailyProductionHP = Number(element.production.energieHP ?? 0);
-        dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
-        dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
-        dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
-        dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
+        const dailyProductionHP = Number(element.production.energieHP ?? 0);
+        const dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
+        const dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
+        const dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
+        const dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
 
-        tarifHC = Number(trouverTarif(element.dateJour, element.couleur, Number(puissance), "HC"));
-        tarifHP = Number(trouverTarif(element.dateJour, element.couleur, Number(puissance), "HP"));
+        const tarifHC = Number(trouverTarif(tarifPeriod, element.dateJour, element.couleur, Number(puissance), "HC"));
+        const tarifHP = Number(trouverTarif(tarifPeriod, element.dateJour, element.couleur, Number(puissance), "HP"));
 
 
-        dailyCostProd = Number(dailyProductionHC * tarifHC) + Number(dailyProductionHP * tarifHP);
-        dailyCostCosnommation = Number(dailyConsommationHC * tarifHC) + Number(dailyConsommationHP * tarifHP);
-        dailyCostImport = Number(dailyImportHC * tarifHC) + Number(dailyImportHP * tarifHP);
-        dailyCostAutoConsommation = Number(dailyAutoConsommationHC * tarifHC) + Number(dailyAutoConsommationHP * tarifHP);
-        dailyCostVE = Number(dailyVEHC * tarifHC) + Number(dailyVEHP * tarifHP);
+        const dailyCostProd = Number(dailyProductionHC * tarifHC) + Number(dailyProductionHP * tarifHP);
+        const dailyCostCosnommation = Number(dailyConsommationHC * tarifHC) + Number(dailyConsommationHP * tarifHP);
+        const dailyCostImport = Number(dailyImportHC * tarifHC) + Number(dailyImportHP * tarifHP);
+        const dailyCostAutoConsommation = Number(dailyAutoConsommationHC * tarifHC) + Number(dailyAutoConsommationHP * tarifHP);
+        const dailyCostVE = Number(dailyVEHC * tarifHC) + Number(dailyVEHP * tarifHP);
 
 
         // Graphique journalier (barres empilées)
@@ -345,7 +322,7 @@ function rentabilityView(puissance) {
     chartCumulativeCost.update();
 }
 
-function trouverTarif(dateRecherchee, couleurJour, puissance, typeHeure) {
+function trouverTarif(tarifPeriod, dateRecherchee, couleurJour, puissance, typeHeure) {
     const date = new Date(dateRecherchee);
 
     const element = tarifPeriod.find(element => {
@@ -359,6 +336,25 @@ function trouverTarif(dateRecherchee, couleurJour, puissance, typeHeure) {
 
     return element ? Number(element.tarif) : null;
 }
+
+function ajouterPuissances(puissances) {
+    listePuissanceRenta.replaceChildren();
+
+    puissances.forEach(element => {
+        const option = document.createElement("option");
+
+        option.value = element;
+        option.textContent = `${element} kVA`;
+
+        listePuissanceRenta.appendChild(option);
+    });
+
+}
+
+listePuissanceRenta.addEventListener("change", (event) => {
+    rentabilityView(dataPeriod, tarifPeriod, Number(event.target.value));
+});
+
 
 const chartDailyIndividualPrice = new Chart(document.getElementById('chart-profit-split'), {
     type: 'bar',
@@ -431,7 +427,7 @@ const chartCumulativeCost = new Chart(document.getElementById('chart-cumul'), {
 });
 
 // Fonction pour la vue autonomie
-function autonomyView() {
+function autonomyView(dataPeriod) {
 
     let labels = [];
     let dataAutoConsommation = [];
@@ -448,27 +444,27 @@ function autonomyView() {
 
     dataPeriod.forEach(element => {
 
-        dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
-        dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
-        dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
-        dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
+        const dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
+        const dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
+        const dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
+        const dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
 
-        dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
-        dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
-        dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
-        dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
+        const dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
+        const dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
+        const dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
+        const dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
 
-        dailyConsommation = dailyConsommationHC + dailyConsommationHP;
-        dailyImport = dailyImportHC + dailyImportHP;
-        dailyAutoConsommation = dailyAutoConsommationHC + dailyAutoConsommationHP;
-        dailyVE = dailyVEHC + dailyVEHP;
+        const dailyConsommation = dailyConsommationHC + dailyConsommationHP;
+        const dailyImport = dailyImportHC + dailyImportHP;
+        const dailyAutoConsommation = dailyAutoConsommationHC + dailyAutoConsommationHP;
+        const dailyVE = dailyVEHC + dailyVEHP;
 
-        dailyTaux = dailyConsommation > 0 ? (dailyAutoConsommation / dailyConsommation) * 100 : 0;
+        const dailyTaux = dailyConsommation > 0 ? (dailyAutoConsommation / dailyConsommation) * 100 : 0;
 
         // A adapter selon le nom réel des champs batterie dans tes données
-        dailySOCMax = Number(element.batterie?.socMax ?? 0);
-        dailySOCMin = Number(element.batterie?.socMin ?? 0);
-        dailySOH = Number(element.batterie?.soh ?? 0);
+        const dailySOCMax = Number(element.batterie?.socMax ?? 0);
+        const dailySOCMin = Number(element.batterie?.socMin ?? 0);
+        const dailySOH = Number(element.batterie?.soh ?? 0);
 
         // Graphique journalier (barres empilées)
         labels.push(element.dateJour);
@@ -499,9 +495,9 @@ function autonomyView() {
     chartDailyConso.update();
 
     // Graphique : part couverte par l'autoproduction
-    chartDailyautoConso.data.labels = labels;
-    chartDailyautoConso.data.datasets[0].data = dataTaux;
-    chartDailyautoConso.update();
+    chartDailyAutoConso.data.labels = labels;
+    chartDailyAutoConso.data.datasets[0].data = dataTaux;
+    chartDailyAutoConso.update();
 
     // Graphique : origine de la consommation
     chartOriginConso.data.datasets[0].data = [
@@ -551,7 +547,7 @@ const chartDailyConso = new Chart(document.getElementById('chart-conso-split'), 
 });
 
 // Conso couverte par AutoProd
-const chartDailyautoConso = new Chart(document.getElementById('chart-rate'), {
+const chartDailyAutoConso = new Chart(document.getElementById('chart-rate'), {
     type: 'line',
     data: {
         labels: [],
