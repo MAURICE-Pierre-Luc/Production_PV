@@ -9,7 +9,6 @@ use Symfony\Component\HttpKernel\KernelInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\DBAL\Types\Types;
 
-
 use App\Repository\ImportRepository;
 use App\Repository\GrilleTarifaireRepository;
 use App\Repository\JourRepository;
@@ -25,25 +24,36 @@ use ReflectionProperty;
 use DateTime;
 use DateTimeZone;
 
-
 require_once __DIR__ . '/file_get_contents_stub.php';
-
 
 class VictronCsvProcessorTest extends TestCase
 {
-
-    // Instancie un VictronCsvProcessor avec des mocks pour toutes les dépendances.
+    /**
+     * Creates a VictronCsvProcessor instance with mocked dependencies for testing.
+     * @return VictronCsvProcessor An instance configured with mock objects to isolate unit tests from external services.
+     */
     private function createProcessor(): VictronCsvProcessor
     {
+        // Mock de ImportRepository : utilisé dans le test pour simuler l'accès aux données d'import.
         $importRepo = $this->createMock(ImportRepository::class);
+
+        // Mock du Kernel afin de fournir un répertoire de projet sans dépendance réelle.
         $kernel = $this->createMock(KernelInterface::class);
         // Le répertoire du projet n’est pas utilisé ici, on le stubpe simplement.
         $kernel->method('getProjectDir')->willReturn('/tmp/project');
 
+        // Mock de GrilleTarifaireRepository : permet de tester les interactions tarifaires sans
+        // toucher à la base de données réelle.
         $grilleRepo = $this->createMock(GrilleTarifaireRepository::class);
+
+        // Mock de JourRepository : idem, pour simuler la gestion des jours dans le test.
         $jourRepo = $this->createMock(JourRepository::class);
+
+        // Mock d’EntityManagerInterface : utilisé pour vérifier les appels à persist/flush
+        // sans toucher à une base de données.
         $entityManager = $this->createMock(EntityManagerInterface::class);
 
+        // Construction du VictronCsvProcessor avec toutes les dépendances simulées.
         return new VictronCsvProcessor(
             $importRepo,
             $kernel,
@@ -53,27 +63,34 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
+    /**
+     * Test that resetDonnesJour() returns the expected initial values for a day's data.
+     * @return void
+     */
     public function testResetDonnesJourReturnsInitialValues(): void
     {
         // 1 Instanciation du service
         $processor = $this->createProcessor();
 
         // 2 Accès à la méthode privée via Reflection
+        // La méthode resetDonnesJour() est protégée, on l'invoque ici pour tester son comportement.
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'resetDonnesJour');
         $method->setAccessible(true);
 
         // 3 Appel de la méthode et récupération du tableau
+        // On exécute la méthode sur l'instance créée précédemment.
         $actual = $method->invoke($processor);
 
         // 4 Valeur attendue (identique à celle définie dans resetDonnesJour())
+        // Ce tableau représente les valeurs initiales que resetDonnesJour() doit retourner.
         $expected = [
             'batterie' => [
-                'soc_min' => null,
-                'soc_max' => null,
-                'soh' => null,
-                'temp_min' => null,
-                'temp_max' => null,
-                'nb_alarmes' => 0,
+                'soc_min'      => null,
+                'soc_max'      => null,
+                'soh'          => null,
+                'temp_min'     => null,
+                'temp_max'     => null,
+                'nb_alarmes'   => 0,
             ],
             'consommation' => [
                 'energie_consommee_hc' => 0,
@@ -84,9 +101,9 @@ class VictronCsvProcessorTest extends TestCase
                 'energie_importe_hp' => 0,
             ],
             'production' => [
-                'energie_prod_hp' => 0,
-                'energie_prod_hc' => 0,
-                'puissance_max' => 0,
+                'energie_prod_hp'    => 0,
+                'energie_prod_hc'    => 0,
+                'puissance_max'      => 0,
                 'heure_puissance_max' => null,
             ],
             've' => [
@@ -99,32 +116,37 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame($expected, $actual);
     }
 
+    /**
+     * Test that resetEtat() correctly resets all state properties of the processor.
+     * @return void
+     */
     public function testResetEtatResetsAllStateProperties(): void
     {
+        // Instanciation du service à tester.
         $processor = $this->createProcessor();
 
-        // 1. Remplir les propriétés avec des valeurs « non‑défaut »
+        // 1. Préparer l’état du processeur avec des valeurs non‑défaut.
         $propsToSet = [
-            'previousDate' => '2023-01-01',
-            'currentHourtype' => TypeHoraire::HC,
-            'puissanceAc' => 123.4,
-            'puissanceDc' => 56.7,
-            'previousValues' => ['foo' => 42],
-            'previousPower' => ['import' => 100, 'consommation' => 200],
-            'previousTimestampImport' => new DateTime('2023-01-01 10:00'),
-            'previousTimestampConsommation' =>
-            new DateTime('2023-01-01 11:00'),
-            'dateDebut' => new DateTime('2023-01-01 12:00'),
-            'dateFin' => new DateTime('2023-01-01 13:00'),
+            'previousDate'                => '2023-01-01',
+            'currentHourtype'             => TypeHoraire::HC,
+            'puissanceAc'                 => 123.4,
+            'puissanceDc'                 => 56.7,
+            'previousValues'              => ['foo' => 42],
+            'previousPower'               => ['import' => 100, 'consommation' => 200],
+            'previousTimestampImport'     => new DateTime('2023-01-01 10:00'),
+            'previousTimestampConsommation' => new DateTime('2023-01-01 11:00'),
+            'dateDebut'                   => new DateTime('2023-01-01 12:00'),
+            'dateFin'                     => new DateTime('2023-01-01 13:00'),
         ];
 
+        // Utilisation de Reflection pour injecter directement les valeurs dans les propriétés privées.
         foreach ($propsToSet as $name => $value) {
             $prop = new ReflectionProperty(VictronCsvProcessor::class, $name);
-            $prop->setAccessible(true);
-            $prop->setValue($processor, $value);
+            $prop->setAccessible(true);            // Autorise l’accès aux membres privés/protégés
+            $prop->setValue($processor, $value);   // Affecte la valeur simulée
         }
 
-        // 2. Appel de resetEtat
+        // 2. Appel de resetEtat via Reflection.
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'resetEtat');
         $method->setAccessible(true);
         $method->invoke($processor);
@@ -149,21 +171,20 @@ class VictronCsvProcessorTest extends TestCase
             );
         }
 
-        // previousValues vide
+        // previousValues doit être un tableau vide.
         $this->assertSame([], (new ReflectionProperty(VictronCsvProcessor::class, 'previousValues'))->getValue($processor));
 
-        // previousPower à son état initial
+        // previousPower doit reprendre son état initial (null pour chaque clé).
         $expectedPreviousPower = ['import' => null, 'consommation' => null];
         $this->assertSame(
             $expectedPreviousPower,
-            (new ReflectionProperty(VictronCsvProcessor::class, 'previousPower'))
-                ->getValue($processor)
+            (new ReflectionProperty(VictronCsvProcessor::class, 'previousPower'))->getValue($processor)
         );
 
-        // fuseau reste inchangé (null dans notre cas)
+        // fuseau reste inchangé – ici il est null dans le mock.
         $this->assertNull((new ReflectionProperty(VictronCsvProcessor::class, 'fuseau'))->getValue($processor));
 
-        // 4. donneesJour doit correspondre à resetDonnesJour()
+        // 4. donneesJour doit correspondre à resetDonnesJour().
         $resetMethod = new ReflectionMethod(VictronCsvProcessor::class, 'resetDonnesJour');
         $expectedDonnees = $resetMethod->invoke($processor);
 
@@ -172,6 +193,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame($expectedDonnees, $actualDonnees);
     }
 
+    /**
+     * Test that getFilePath() builds the correct file path for a given import ID.
+     * @return void
+     */
     public function testGetFilePathReturnsCorrectPath(): void
     {
         // 1 Instanciez le service (le mock du Kernel renvoie '/tmp/project')
@@ -179,36 +204,58 @@ class VictronCsvProcessorTest extends TestCase
 
         // 2 Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getFilePath');
-        $method->setAccessible(true);
+        $method->setAccessible(true);   // Autorise l’appel d’une méthode protégée
 
         // 3 Vérification – le chemin doit concaténer correctement
         $importId = 123;                                   // id arbitraire
         $expected = '/tmp/project/var/imports/' . $importId . '.csv';
 
+        // Appel de la méthode et comparaison avec le résultat attendu.
         $this->assertSame($expected, $method->invoke($processor, $importId));
     }
 
+    /**
+     * Test that getJourTempo() returns the correct calendar day based on the hour threshold of 6:00 AM.
+     * @return void
+     */
     public function testGetJourTempoReturnsCorrectDay(): void
     {
+        // Instanciation du service à tester.
         $processor = $this->createProcessor();
 
         // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getJourTempo');
         $method->setAccessible(true);
 
-        // 1 Cas où l’heure est ≥ 06:00 → même jour
+        // 1. Cas où l’heure est ≥ 06:00 → même jour.
         $dtSameDay = new DateTime('2023-01-02 07:00', new \DateTimeZone('Europe/Paris'));
-        $this->assertSame('2023-01-02', $method->invoke($processor, $dtSameDay), 'Hour >=6 should return the same calendar day');
+        $this->assertSame(
+            '2023-01-02',
+            $method->invoke($processor, $dtSameDay),
+            'Hour >=6 should return the same calendar day'
+        );
 
-        // 2 Cas où l’heure est < 06:00 → jour précédent
+        // 2. Cas où l’heure est < 06:00 → jour précédent.
         $dtPrevDay = new DateTime('2023-01-02 03:30', new \DateTimeZone('Europe/Paris'));
-        $this->assertSame('2023-01-01', $method->invoke($processor, $dtPrevDay), 'Hour <6 should return the previous calendar day');
+        $this->assertSame(
+            '2023-01-01',
+            $method->invoke($processor, $dtPrevDay),
+            'Hour <6 should return the previous calendar day'
+        );
 
-        //3 Cas frontière à exactement 06:00 → même jour
+        // 3. Cas frontière à exactement 06:00 → même jour.
         $dtBoundary = new DateTime('2023-01-02 06:00', new \DateTimeZone('Europe/Paris'));
-        $this->assertSame('2023-01-02', $method->invoke($processor, $dtBoundary), 'Hour exactly 06:00 should return the same calendar day');
+        $this->assertSame(
+            '2023-01-02',
+            $method->invoke($processor, $dtBoundary),
+            'Hour exactly 06:0 should return the same calendar day'
+        );
     }
 
+    /**
+     * Test that extractDateTime() parses a valid timestamp and handles various edge cases.
+     * @return void
+     */
     public function testExtractDateTimeParsesValidTimestampAndHandlesEdgeCases(): void
     {
         $processor = $this->createProcessor();
@@ -221,10 +268,12 @@ class VictronCsvProcessorTest extends TestCase
         $ligneValid = ['2023-01-02 15:30:00'];
         $result = $method->invoke($processor, $ligneValid, 0);
 
+        // Vérifier que la valeur retournée est bien un DateTime
         $this->assertInstanceOf(DateTime::class, $result);
+        // Le fuseau horaire doit correspondre à celui configuré dans le processeur
         $this->assertEquals('Europe/Paris', $result->getTimezone()->getName());
 
-        // Vérifier que le fuseau a bien été créé
+        // Vérifier que la propriété privée 'fuseau' a bien été initialisée
         $fuseauProp = new ReflectionProperty(VictronCsvProcessor::class, 'fuseau');
         $fuseauProp->setAccessible(true);
         $this->assertInstanceOf(\DateTimeZone::class, $fuseauProp->getValue($processor));
@@ -238,17 +287,21 @@ class VictronCsvProcessorTest extends TestCase
         $ligneEmpty = [''];
         $this->assertNull($method->invoke($processor, $ligneEmpty, 0));
 
-        // 4 Format incorrect – retourne null
-        $ligneWrong = ['2023/01/02 15:30']; // format Y-m-d H:i:s attendu
+        // 4 Format incorrect – retourne null (le format attendu est Y-m-d H:i:s)
+        $ligneWrong = ['2023/01/02 15:30']; // format invalide
         $this->assertNull($method->invoke($processor, $ligneWrong, 0));
 
         // 5 Fuseau déjà défini – la méthode ne doit pas le réinitialiser
         $fuseauProp->setValue($processor, new \DateTimeZone('UTC'));
         $result2 = $method->invoke($processor, ['2023-01-02 15:30:00'], 0);
+        // Le fuseau horaire retourné doit rester celui déjà défini
         $this->assertEquals('UTC', $result2->getTimezone()->getName());
     }
 
-    // Vérifie que getColonnesIndex retourne les colonnes correspondant aux paires source/mesure exactes.
+    /**
+     * Test that getColonnesIndex() matches all expected columns based on provided sources and measures.
+     * @return void
+     */
     public function testGetColonnesIndexMatchesAllColumns(): void
     {
         $processor = $this->createProcessor();
@@ -257,37 +310,43 @@ class VictronCsvProcessorTest extends TestCase
         $sources = ['Solar Charger [279]', 'PV Inverter [20]'];
         $mesures = ['User yield', 'L1 Energy'];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getColonnesIndex');
         $method->setAccessible(true);
 
+        // Appel de la méthode avec les paramètres définis
         $result = $method->invoke($processor, $sources, $mesures);
 
         // Valeurs attendues (extraites de colonnesVoulues)
         $expectedColumn0 = [
             'source' => 'Solar Charger [279]',
             'mesure' => 'User yield',
-            'cible' => 'energie_prod',
-            'type' => 'kWh',
+            'cible'  => 'energie_prod',
+            'type'   => 'kWh',
         ];
         $expectedColumn1 = [
             'source' => 'PV Inverter [20]',
             'mesure' => 'L1 Energy',
-            'cible' => 'energie_prod',
-            'type' => 'kWh',
+            'cible'  => 'energie_prod',
+            'type'   => 'kWh',
         ];
 
+        // Vérifie que les colonnes retournées correspondent exactement aux attentes
         $this->assertSame(
             [$expectedColumn0, $expectedColumn1],
             array_values($result),
             'Les colonnes retournées doivent correspondre aux entrées attendues.'
         );
 
-        // Vérification que les clés d’origine sont conservées
+        // Vérification que les clés d’origine sont conservées (important pour l’indexation)
         $this->assertArrayHasKey(0, $result);
         $this->assertArrayHasKey(1, $result);
     }
 
-    // Vérifie que les colonnes sans correspondance sont ignorées.
+    /**
+     * Test that getColonnesIndex() ignores unmatched columns and returns an empty array.
+     * @return void
+     */
     public function testGetColonnesIndexIgnoresUnmatchedColumns(): void
     {
         $processor = $this->createProcessor();
@@ -296,14 +355,21 @@ class VictronCsvProcessorTest extends TestCase
         $sources = ['Unknown Source', 'Another'];
         $mesures = ['Some Measure', 'Other'];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getColonnesIndex');
         $method->setAccessible(true);
 
+        // Appel de la méthode avec des paramètres qui ne correspondent à aucune colonne attendue
         $result = $method->invoke($processor, $sources, $mesures);
+
+        // La fonction doit renvoyer un tableau vide lorsqu'aucune correspondance n'est trouvée
         $this->assertSame([], $result, 'Aucune colonne ne doit être retenue.');
     }
 
-    // Vérifie que l’on ignore les espaces autour de source et mesure.
+    /**
+     * Test that getColonnesIndex() trims whitespace from sources and measures before matching.
+     * @return void
+     */
     public function testGetColonnesIndexTrimsWhitespace(): void
     {
         $processor = $this->createProcessor();
@@ -312,25 +378,28 @@ class VictronCsvProcessorTest extends TestCase
         $sources = ['  Solar Charger [279]  ', 'PV Inverter [20]'];
         $mesures = ['User yield', '   L1 Energy   '];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getColonnesIndex');
         $method->setAccessible(true);
 
+        // Appel de la fonction avec des valeurs contenant des espaces supplémentaires
         $result = $method->invoke($processor, $sources, $mesures);
 
         // Attendu : même résultat que dans testMatchesAllColumns
         $expectedColumn0 = [
             'source' => 'Solar Charger [279]',
             'mesure' => 'User yield',
-            'cible' => 'energie_prod',
-            'type' => 'kWh',
+            'cible'  => 'energie_prod',
+            'type'   => 'kWh',
         ];
         $expectedColumn1 = [
             'source' => 'PV Inverter [20]',
             'mesure' => 'L1 Energy',
-            'cible' => 'energie_prod',
-            'type' => 'kWh',
+            'cible'  => 'energie_prod',
+            'type'   => 'kWh',
         ];
 
+        // Vérifie que les espaces sont ignorés lors de la correspondance.
         $this->assertSame(
             [$expectedColumn0, $expectedColumn1],
             array_values($result),
@@ -338,7 +407,10 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
-    // Vérifie que l’absence d’une mesure (index hors tableau) ne provoque pas d’exception et ne crée aucune entrée.
+    /**
+     * Test that getColonnesIndex() ignores a source without a corresponding measure.
+     * @return void
+     */
     public function testGetColonnesIndexHandlesMissingMesure(): void
     {
         $processor = $this->createProcessor();
@@ -347,25 +419,28 @@ class VictronCsvProcessorTest extends TestCase
         $sources = ['Solar Charger [279]', 'PV Inverter [20]', 'Unmatched Source'];
         $mesures = ['User yield', 'L1 Energy']; // index 2 absent
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getColonnesIndex');
         $method->setAccessible(true);
 
+        // Appel de la fonction avec un indice hors tableau pour les mesures
         $result = $method->invoke($processor, $sources, $mesures);
 
         // Seules les deux premières paires doivent être retenues
         $expectedColumn0 = [
             'source' => 'Solar Charger [279]',
             'mesure' => 'User yield',
-            'cible' => 'energie_prod',
-            'type' => 'kWh',
+            'cible'  => 'energie_prod',
+            'type'   => 'kWh',
         ];
         $expectedColumn1 = [
             'source' => 'PV Inverter [20]',
             'mesure' => 'L1 Energy',
-            'cible' => 'energie_prod',
-            'type' => 'kWh',
+            'cible'  => 'energie_prod',
+            'type'   => 'kWh',
         ];
 
+        // Vérifie que les colonnes sans mesure correspondante sont ignorées.
         $this->assertSame(
             [$expectedColumn0, $expectedColumn1],
             array_values($result),
@@ -373,20 +448,25 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
-
-    // Vérifie que l’heure se trouve dans la première plage et renvoie le bon type.
+    /**
+     * Test that getHourType() returns the type of the first plage when the hour falls within it.
+     * @return void
+     */
     public function testGetHourTypeMatchesFirstPlage(): void
     {
         $processor = $this->createProcessor();
 
+        // Deux plages horaires, on teste une heure qui tombe dans la première
         $plages = [
             ['deb' => new \DateTimeImmutable('2023-01-02 06:00'), 'fin' => new \DateTimeImmutable('2023-01-02 18:00'), 'type' => TypeHoraire::HC],
             ['deb' => new \DateTimeImmutable('2023-01-02 18:00'), 'fin' => new \DateTimeImmutable('2023-01-03 06:00'), 'type' => TypeHoraire::HP],
         ];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getHourType');
         $method->setAccessible(true);
 
+        // On attend le type HC pour l’heure 07:30 qui est dans la première plage
         $this->assertSame(
             TypeHoraire::HC,
             $method->invoke($processor, $plages, '07:30'),
@@ -394,19 +474,25 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
-    // Vérifie que l’heure égale le début d’une seconde plage est bien prise en compte.
+    /**
+     * Test that getHourType() matches the second plage when the hour equals its start.
+     * @return void
+     */
     public function testGetHourTypeMatchesSecondPlageWhenHourEqualsDeb(): void
     {
         $processor = $this->createProcessor();
 
+        // Deux plages horaires, on teste une heure qui correspond exactement au début de la seconde plage
         $plages = [
             ['deb' => new \DateTimeImmutable('2023-01-02 06:00:00'), 'fin' => new \DateTimeImmutable('2023-01-02 18:00:00'), 'type' => TypeHoraire::HC],
             ['deb' => new \DateTimeImmutable('2023-01-02 18:00:00'), 'fin' => new \DateTimeImmutable('2023-01-03 06:00:00'), 'type' => TypeHoraire::HP],
         ];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getHourType');
         $method->setAccessible(true);
 
+        // On attend le type HP pour l’heure 18:00:00 qui est le début de la seconde plage
         $this->assertSame(
             TypeHoraire::HP,
             $method->invoke($processor, $plages, '18:00:00'),
@@ -414,7 +500,10 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
-    // Vérifie le traitement spécial de la fin à 24 h (midnight) et l’inclusion d’une heure proche du midnight.
+    /**
+     * Test that getHourType() correctly handles a plage ending at midnight.
+     * @return void
+     */
     public function testGetHourTypeHandlesMidnightFinConversion(): void
     {
         $processor = $this->createProcessor();
@@ -424,6 +513,7 @@ class VictronCsvProcessorTest extends TestCase
             ['deb' => new \DateTimeImmutable('2023-01-02 06:00'), 'fin' => new \DateTimeImmutable('2023-01-03 00:00'), 'type' => TypeHoraire::HC],
         ];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getHourType');
         $method->setAccessible(true);
 
@@ -442,26 +532,31 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
-    // Vérifie que la méthode renvoie le type par défaut (HP) lorsqu’aucune plage ne correspond.
+    /**
+     * Test that getHourType() returns HP when no plage matches the requested time.
+     * @return void
+     */
     public function testGetHourTypeReturnsHPWhenNoMatch(): void
     {
         $processor = $this->createProcessor();
 
+        // Une seule plage horaire
         $plages = [
             ['deb' => new \DateTimeImmutable('2023-01-02 06:00'), 'fin' => new \DateTimeImmutable('2023-01-02 18:00'), 'type' => TypeHoraire::HC],
         ];
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'getHourType');
         $method->setAccessible(true);
 
-        // Avant le début de la plage
+        // Avant le début de la plage : on attend HP (valeur par défaut)
         $this->assertSame(
             TypeHoraire::HP,
             $method->invoke($processor, $plages, '05:59'),
             'Should return HP when hour is before first plage'
         );
 
-        // À l’instant exact du fin de la plage (non inclus)
+        // À l’instant exact du fin de la plage (non inclus) : on attend HC
         $this->assertSame(
             TypeHoraire::HC,
             $method->invoke($processor, $plages, '18:00'),
@@ -469,50 +564,61 @@ class VictronCsvProcessorTest extends TestCase
         );
     }
 
-    //Test que l’algorithme d’intégration kWh fonctionne correctement.
+    /**
+     * Test that integrateAndAccumulate() correctly accumulates energy over a time interval.
+     * @return void
+     */
     public function testIntegrateAndAccumulateAddsEnergyCorrectly(): void
     {
         $processor = $this->createProcessor();
 
-        // Timestamps
+        // Timestamps pour deux mesures successives
         $previousTimestamp = new DateTime('2023-01-02 10:00', new \DateTimeZone('Europe/Paris'));
-        $currentTimestamp = new DateTime('2023-01-02 10:30', new \DateTimeZone('Europe/Paris'));
+        $currentTimestamp   = new DateTime('2023-01-02 10:30', new \DateTimeZone('Europe/Paris'));
 
-        // Accumulateur
+        // Accumulateur de kWh
         $energyAccumulated = 0.0;
         $accumulator = function (float $energy) use (&$energyAccumulated) {
             $energyAccumulated += $energy;
         };
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'integrateAndAccumulate');
         $method->setAccessible(true);
 
-        // 2000 W à 10:30, 1000 W à 10:00 → moyenne 1500 W sur 1800 s
+        // On simule une montée de puissance : 2000 W à 10:30 et 1000 W à 10:00
+        // La moyenne sur 1800 s est de 1500 W → 0,75 kWh
         $method->invoke(
             $processor,
-            2000.0,                // currentPower
-            $currentTimestamp,     // timestamp
-            1000.0,                // previousPower
-            $previousTimestamp,    // previousTimestamp
-            $accumulator           // callback
+            2000.0,               // currentPower
+            $currentTimestamp,    // timestamp
+            1000.0,               // previousPower
+            $previousTimestamp,   // previousTimestamp
+            $accumulator          // callback
         );
 
+        // Vérifie que l’énergie accumulée correspond à la valeur attendue
         $this->assertEqualsWithDelta(0.75, $energyAccumulated, 1e-6);
     }
 
-    // L’appel doit être ignoré si le précédent power est null.
+    /**
+     * Test that integrateAndAccumulate() does nothing when previousPower is null.
+     * @return void
+     */
     public function testIntegrateAndAccumulateDoesNothingWhenPreviousNull(): void
     {
         $processor = $this->createProcessor();
 
-        $currentTimestamp = new DateTime('2023-01-02 10:30', new \DateTimeZone('Europe/Paris'));
-        $previousTimestamp = new DateTime('2023-01-02 10:00', new \DateTimeZone('Europe/Paris'));
+        $currentTimestamp   = new DateTime('2023-01-02 10:30', new \DateTimeZone('Europe/Paris'));
+        $previousTimestamp  = new DateTime('2023-01-02 10:00', new \DateTimeZone('Europe/Paris'));
 
+        // On vérifie que le callback n’est jamais invoqué
         $called = false;
         $accumulator = function (float $energy) use (&$called): void {
             $called = true;
         };
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'integrateAndAccumulate');
         $method->setAccessible(true);
 
@@ -521,7 +627,7 @@ class VictronCsvProcessorTest extends TestCase
             $processor,
             2000.0,
             $currentTimestamp,
-            null,                  // previousPower
+            null,                // previousPower
             $previousTimestamp,
             $accumulator
         );
@@ -529,29 +635,34 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertFalse($called);
     }
 
-    // L’appel doit être ignoré si le nombre de secondes est ≤ 0.
+    /**
+     * Test that integrateAndAccumulate() does nothing when the time difference is zero.
+     * @return void
+     */
     public function testIntegrateAndAccumulateDoesNothingWhenSecondsNonPositive(): void
     {
         $processor = $this->createProcessor();
 
+        // Deux timestamps identiques : 0 s de différence
         $previousTimestamp = new DateTime('2023-01-02 10:00', new \DateTimeZone('Europe/Paris'));
-        // même instant pour le second timestamp → 0 s de différence
-        $currentTimestamp = clone $previousTimestamp;
+        $currentTimestamp   = clone $previousTimestamp;
 
+        // On vérifie que le callback n’est jamais invoqué
         $called = false;
         $accumulator = function (float $energy) use (&$called): void {
             $called = true;
         };
 
+        // Accès à la méthode privée via Reflection
         $method = new ReflectionMethod(VictronCsvProcessor::class, 'integrateAndAccumulate');
         $method->setAccessible(true);
 
-        // previousPower non‑null mais seconds == 0 → aucune accumulation
+        // Même instant pour le second timestamp → aucune accumulation
         $method->invoke(
             $processor,
             2000.0,
             $currentTimestamp,
-            1000.0,
+            1000.0,              // previousPower non‑null mais seconds == 0
             $previousTimestamp,
             $accumulator
         );
@@ -559,7 +670,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertFalse($called);
     }
 
-    // L’appel doit être ignoré si la différence de temps est négative.
+    /**
+     * Test that integrateAndAccumulate() ignores negative time differences.
+     * @return void
+     */
     public function testIntegrateAndAccumulateIgnoresNegativeTimeDifference(): void
     {
         $processor = $this->createProcessor();
@@ -589,7 +703,11 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertFalse($called);
     }
 
-    // Initialise le tableau $donneesJour d’un processeur avec la valeur retournée par resetDonnesJour().
+    /**
+     * Helper that resets the private donneesJour property to its initial state.
+     * @param VictronCsvProcessor $processor The processor instance to initialize.
+     * @return void
+     */
     private function setInitialDonnees(VictronCsvProcessor $processor): void
     {
         // Méthode privée resetDonnesJour()
@@ -602,7 +720,10 @@ class VictronCsvProcessorTest extends TestCase
         $donneesProp->setValue($processor, $resetMethod->invoke($processor));
     }
 
-    // 1 Test du calcul de production (HC)
+    /**
+     * Test that handleKwh() correctly accumulates production energy for the HC period.
+     * @return void
+     */
     public function testHandleKwhProductionAddsCorrectlyForHC(): void
     {
         $processor = $this->createProcessor();
@@ -653,7 +774,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals(50.0, $donnees['production']['energie_prod_hc']);
     }
 
-    // 2 Test du calcul de production (HP)
+    /**
+     * Test that handleKwh() correctly accumulates production energy for the HP period.
+     * @return void
+     */
     public function testHandleKwhProductionAddsCorrectlyForHP(): void
     {
         $processor = $this->createProcessor();
@@ -697,7 +821,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals(60.0, $donnees['production']['energie_prod_hp']);
     }
 
-    // 3 Test du calcul d’énergie EV (HC)
+    /**
+     * Test that handleKwh() correctly accumulates EV energy for the HC period.
+     * @return void
+     */
     public function testHandleKwhEVAddsCorrectlyForHC(): void
     {
         $processor = $this->createProcessor();
@@ -741,7 +868,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals(0.0, $donnees['ve']['energie_hp']);
     }
 
-    // 4 Test du calcul d’énergie EV (HP)
+    /**
+     * Test that handleKwh() correctly accumulates EV energy for the HP period.
+     * @return void
+     */
     public function testHandleKwhEVAddsCorrectlyForHP(): void
     {
         $processor = $this->createProcessor();
@@ -785,7 +915,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals(60.0, $donnees['ve']['energie_hp']);
     }
 
-    // 1 Tests pour handleW – énergie importée (HC / HP)
+    /**
+     * Test that handleW() correctly accumulates import energy during the HC period.
+     * @return void
+     */
     public function testHandleWImportEnergyAccumulationHC(): void
     {
         $processor = $this->createProcessor();
@@ -808,7 +941,6 @@ class VictronCsvProcessorTest extends TestCase
         $prevTsImportProp->setValue($processor, $t1);
 
         // previousPower reste null (c’est ok)
-        /* --------------------------------------------------------------------- */
 
         $infoImport = [
             'source' => 'System overview [0]',
@@ -827,7 +959,6 @@ class VictronCsvProcessorTest extends TestCase
         $handleMethod->invoke($processor, $infoImport, 1000.0, $t1);
         $donnees = $donneesProp->getValue($processor);
         $this->assertEquals(0.0, $donnees['import']['energie_importe_hc']);
-        /* --------------------------------------------------------------------- */
 
         /* ------------------- Deuxième ligne (avec accumulation) --------------- */
         $t2 = new DateTime('2023-01-02 10:30', new DateTimeZone('Europe/Paris'));
@@ -836,6 +967,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEqualsWithDelta(0.75, $donnees['import']['energie_importe_hc'], 1e-6);
     }
 
+    /**
+     * Test that handleW() correctly accumulates import energy during the HP period.
+     * @return void
+     */
     public function testHandleWImportEnergyAccumulationHP(): void
     {
         $processor = $this->createProcessor();
@@ -855,7 +990,6 @@ class VictronCsvProcessorTest extends TestCase
         $prevTsImportProp->setAccessible(true);
         $t1 = new DateTime('2023-01-02 10:00', new DateTimeZone('Europe/Paris'));
         $prevTsImportProp->setValue($processor, $t1);
-        /* --------------------------------------------------------------------- */
 
         $infoImport = [
             'source' => 'System overview [0]',
@@ -874,7 +1008,6 @@ class VictronCsvProcessorTest extends TestCase
         $handleMethod->invoke($processor, $infoImport, 1000.0, $t1);
         $donnees = $donneesProp->getValue($processor);
         $this->assertEquals(0.0, $donnees['import']['energie_importe_hp']);
-        /* --------------------------------------------------------------------- */
 
         /* ------------------- Deuxième ligne (avec accumulation) --------------- */
         $t2 = new DateTime('2023-01-02 10:30', new DateTimeZone('Europe/Paris'));
@@ -883,7 +1016,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEqualsWithDelta(0.75, $donnees['import']['energie_importe_hp'], 1e-6);
     }
 
-    // 2 Tests pour handleW – énergie consommée (HC / HP)
+    /**
+     * Test that handleW() correctly accumulates consumption energy during the HC period.
+     * @return void
+     */
     public function testHandleWConsumptionEnergyAccumulationHC(): void
     {
         $processor = $this->createProcessor();
@@ -904,7 +1040,6 @@ class VictronCsvProcessorTest extends TestCase
         $prevTsConsProp->setAccessible(true);
         $t1 = new DateTime('2023-01-02 10:00', new DateTimeZone('Europe/Paris'));
         $prevTsConsProp->setValue($processor, $t1);
-        /* --------------------------------------------------------------------- */
 
         $infoConsommation = [
             'source' => 'System overview [0]',
@@ -923,7 +1058,6 @@ class VictronCsvProcessorTest extends TestCase
         $handleMethod->invoke($processor, $infoConsommation, 1500.0, $t1);
         $donnees = $donneesProp->getValue($processor);
         $this->assertEquals(0.0, $donnees['consommation']['energie_consommee_hc']);
-        /* --------------------------------------------------------------------- */
 
         /* ------------------- Deuxième ligne (avec accumulation) --------------- */
         $t2 = new DateTime('2023-01-02 10:30', new DateTimeZone('Europe/Paris'));
@@ -932,6 +1066,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEqualsWithDelta(1.0, $donnees['consommation']['energie_consommee_hc'], 1e-6);
     }
 
+    /**
+     * Test that handleW() correctly accumulates consumption energy during the HP period.
+     * @return void
+     */
     public function testHandleWConsumptionEnergyAccumulationHP(): void
     {
         $processor = $this->createProcessor();
@@ -952,7 +1090,6 @@ class VictronCsvProcessorTest extends TestCase
         $prevTsConsProp->setAccessible(true);
         $t1 = new DateTime('2023-01-02 10:00', new DateTimeZone('Europe/Paris'));
         $prevTsConsProp->setValue($processor, $t1);
-        /* --------------------------------------------------------------------- */
 
         $infoConsommation = [
             'source' => 'System overview [0]',
@@ -971,7 +1108,6 @@ class VictronCsvProcessorTest extends TestCase
         $handleMethod->invoke($processor, $infoConsommation, 1500.0, $t1);
         $donnees = $donneesProp->getValue($processor);
         $this->assertEquals(0.0, $donnees['consommation']['energie_consommee_hp']);
-        /* --------------------------------------------------------------------- */
 
         /* ------------------- Deuxième ligne (avec accumulation) --------------- */
         $t2 = new DateTime('2023-01-02 10:30', new \DateTimeZone('Europe/Paris'));
@@ -980,7 +1116,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEqualsWithDelta(1.0, $donnees['consommation']['energie_consommee_hp'], 1e-6);
     }
 
-    // 3 Tests pour handleW – puissance de production (max & heure)
+    /**
+     * Test that handleW() updates the maximum production power and its timestamp.
+     * @return void
+     */
     public function testHandleWPuissanceProdUpdatesMaxAndTime(): void
     {
         $processor = $this->createProcessor();
@@ -1022,6 +1161,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals('10:05:00', $donnees['production']['heure_puissance_max']);
     }
 
+    /**
+     * Test that handleW() does not update the maximum production power when the new value is lower or equal.
+     * @return void
+     */
     public function testHandleWPuissanceProdDoesNotUpdateIfLowerOrEqual(): void
     {
         $processor = $this->createProcessor();
@@ -1068,7 +1211,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals('10:05:00', $donnees['production']['heure_puissance_max']);
     }
 
-    // 4 Tests pour handleBattery – état batterie (SOC, SOH, température)
+    /**
+     * Test that handleBattery() initializes SOC values correctly.
+     * @return void
+     */
     public function testHandleBatteryStateOfChargeInitialValues(): void
     {
         $processor = $this->createProcessor();
@@ -1100,7 +1246,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertNull($donnees['batterie']['temp_max']);
     }
 
-    /* -------------------------------------------------------------------------- */
+    /**
+     * Test that handleBattery() updates minimum and maximum SOC values over time.
+     * @return void
+     */
     public function testHandleBatteryStateOfChargeUpdatesMinMax(): void
     {
         $processor = $this->createProcessor();
@@ -1132,7 +1281,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(70.0, $donnees['batterie']['soc_max']);
     }
 
-    /* -------------------------------------------------------------------------- */
+    /**
+     * Test that handleBattery() records the battery health (SoH) correctly.
+     * @return void
+     */
     public function testHandleBatteryStateOfHealth(): void
     {
         $processor = $this->createProcessor();
@@ -1159,7 +1311,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(85.0, $donnees['batterie']['soh']);
     }
 
-    /* -------------------------------------------------------------------------- */
+    /**
+     * Test that handleBattery() updates the minimum and maximum temperature readings.
+     * @return void
+     */
     public function testHandleBatteryTemperatureMinMax(): void
     {
         $processor = $this->createProcessor();
@@ -1191,7 +1346,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(30.0, $donnees['batterie']['temp_max']);
     }
 
-    /* -------------------------------------------------------------------------- */
+    /**
+     * Test that handleBattery() does nothing when an unknown measurement is provided.
+     * @return void
+     */
     public function testHandleBatteryUnknownMeasureDoesNothing(): void
     {
         $processor = $this->createProcessor();
@@ -1206,7 +1364,7 @@ class VictronCsvProcessorTest extends TestCase
             'batterie' => [
                 'soc_min' => 40.0,
                 'soc_max' => 60.0,
-                'soh' => 95.0,
+                'soh'     => 95.0,
                 'temp_min' => 15.0,
                 'temp_max' => 35.0,
             ],
@@ -1242,7 +1400,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(35.0, $donnees['batterie']['temp_max']);
     }
 
-    // 6 Tests pour handleAlarm – compteur d’alarmes
+    /**
+     * Test that handleAlarm() increments the alarm counter when an active alarm is detected.
+     * @return void
+     */
     public function testHandleAlarmIncrementsNbAlarmesWhenActive(): void
     {
         $processor = $this->createProcessor();
@@ -1274,7 +1435,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(2, $donnees['batterie']['nb_alarmes']);
     }
 
-    /* -------------------------------------------------------------------------- */
+    /**
+     * Test that handleAlarm() does not increment the counter when no alarm is present.
+     * @return void
+     */
     public function testHandleAlarmDoesNotIncrementWhenNoAlarm(): void
     {
         $processor = $this->createProcessor();
@@ -1299,12 +1463,11 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(0, $donnees['batterie']['nb_alarmes']);
     }
 
-    // 7 Tests pour getTempoColor – couleur de la journée
     /**
-     * Ajoute (ou remplace) une réponse simulée pour l’URL donnée.
-     *
-     * @param string $url      L’URL à stubber.
-     * @param mixed  $response La valeur qui doit être retournée par file_get_contents().
+     * Stores a stubbed response for a given URL to simulate external API calls.
+     * @param string $url The URL for which the response is defined.
+     * @param mixed  $response The content that should be returned by file_get_contents().
+     * @return void
      */
     private function setStubResponse(string $url, $response): void
     {
@@ -1316,6 +1479,10 @@ class VictronCsvProcessorTest extends TestCase
         $GLOBALS['victronCsvProcessorTestStubResponses'][$url] = $response;
     }
 
+    /**
+     * Test that getTempoColor() returns BLEU when the API reports codeJour = 1.
+     * @return void
+     */
     public function testGetTempoColorReturnsBleuWhenCodeJourIs1(): void
     {
         $processor = $this->createProcessor();
@@ -1334,6 +1501,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(CouleurJour::BLEU, $result);
     }
 
+    /**
+     * Test that getTempoColor() returns BLANC when the API reports codeJour = 2.
+     * @return void
+     */
     public function testGetTempoColorReturnsBlancWhenCodeJourIs2(): void
     {
         $processor = $this->createProcessor();
@@ -1351,6 +1522,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(CouleurJour::BLANC, $result);
     }
 
+    /**
+     * Test that getTempoColor() returns ROUGE when the API reports codeJour = 3.
+     * @return void
+     */
     public function testGetTempoColorReturnsRougeWhenCodeJourIs3(): void
     {
         $processor = $this->createProcessor();
@@ -1368,6 +1543,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(CouleurJour::ROUGE, $result);
     }
 
+    /**
+     * Test that getTempoColor() returns INCONNU when the API returns an undefined codeJour.
+     * @return void
+     */
     public function testGetTempoColorReturnsInconnuForUnknownCodeJour(): void
     {
         $processor = $this->createProcessor();
@@ -1385,6 +1564,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(CouleurJour::INCONNU, $result);
     }
 
+    /**
+     * Test that getTempoColor() returns INCONNU when file_get_contents fails.
+     * @return void
+     */
     public function testGetTempoColorReturnsInconnuWhenFileGetContentsFails(): void
     {
         $processor = $this->createProcessor();
@@ -1402,6 +1585,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(CouleurJour::INCONNU, $result);
     }
 
+    /**
+     * Test that getTempoColor() returns INCONNU when the API returns invalid JSON.
+     * @return void
+     */
     public function testGetTempoColorReturnsInconnuWhenInvalidJson(): void
     {
         $processor = $this->createProcessor();
@@ -1419,7 +1606,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(CouleurJour::INCONNU, $result);
     }
 
-    // Vérifie que handleColumn dispatche correctement vers handleKwh et que les valeurs numériques (sous forme de chaînes) sont bien castées en float.
+    /**
+     * Test that handleColumn() delegates to handleKwh() for kWh measurements.
+     * @return void
+     */
     public function testHandleColumnDispatchesToHandleKwh(): void
     {
         $processor = $this->createProcessor();
@@ -1463,7 +1653,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEquals(50.0, $donnees['production']['energie_prod_hc']);
     }
 
-    // Vérifie que handleColumn dispatche correctement vers handleW pour l’énergie importée (HC) et que le calcul d’énergie est correct.
+    /**
+     * Test that handleColumn() delegates to handleW() for power measurements.
+     * @return void
+     */
     public function testHandleColumnDispatchesToHandleWImportEnergyAccumulation(): void
     {
         $processor = $this->createProcessor();
@@ -1508,7 +1701,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertEqualsWithDelta(0.75, $donnees['import']['energie_importe_hc'], 1e-6);
     }
 
-    // Vérifie que handleColumn dispatche correctement vers handleBattery pour les mesures de type « % » ou « C », et que la conversion numérique fonctionne.
+    /**
+     * Test that handleColumn() processes battery SOC values correctly.
+     * @return void
+     */
     public function testHandleColumnHandlesBatteryWithNumericAndNonNumericValues(): void
     {
         $processor = $this->createProcessor();
@@ -1552,7 +1748,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(70.0, $donnees['batterie']['soc_max']);
     }
 
-    // Vérifie que handleColumn dispatche correctement vers handleAlarm et que le compteur d’alarmes est incrémenté uniquement lorsqu’une alarme est active.
+    /**
+     * Test that handleColumn() delegates to handleAlarm() for alarm measurements.
+     * @return void
+     */
     public function testHandleColumnDispatchesToHandleAlarm(): void
     {
         $processor = $this->createProcessor();
@@ -1590,7 +1789,12 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(1, $donnees['batterie']['nb_alarmes']);
     }
 
-    // Accès aux propriétés privées d’un objet (utilisé surtout pour les entités).
+    /**
+     * Retrieves the value of a protected or private property from an entity.
+     * @param object $entity       The entity instance containing the property.
+     * @param string $propertyName Name of the property to access.
+     * @return mixed The current value of the specified property.
+     */
     private function getEntityProperty(object $entity, string $propertyName)
     {
         $prop = new ReflectionProperty($entity, $propertyName);
@@ -1598,7 +1802,10 @@ class VictronCsvProcessorTest extends TestCase
         return $prop->getValue($entity);
     }
 
-
+    /**
+     * Tests that the sauvegarderJour() method updates an existing Jour entity with current data.
+     * @return void
+     */
     public function testSauvegarderJourUpdatesExistingJour(): void
     {
         // Stub couleur → codeJour = 1 (BLEU)
@@ -1720,6 +1927,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame('40', $this->getEntityProperty($existingJour, 'socMin'));
     }
 
+    /**
+     * Tests that the sauvegarderJour() method creates a new Jour entity when none exists for the date.
+     * @return void
+     */
     public function testSauvegarderJourCreatesNewEntityWhenNoneFound(): void
     {
         // Stub couleur → codeJour = 1 (BLEU)
@@ -1849,6 +2060,10 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame('40', $this->getEntityProperty($persisted, 'socMin'));
     }
 
+    /**
+     * Tests that sauvegarderJour() throws a RuntimeException when the stored date string is invalid.
+     * @return void
+     */
     public function testSauvegarderJourThrowsExceptionOnInvalidDate(): void
     {
         /* ---------- Service --------------------------------- */
@@ -1883,7 +2098,8 @@ class VictronCsvProcessorTest extends TestCase
     }
 
     /**
-     * Le fichier CSV n'existe pas → exception « Impossible d'ouvrir le fichier CSV, le chemin n'existe pas. »
+     * Tests that traiterCSV() throws a RuntimeException when the CSV file cannot be opened.
+     * @return void
      */
     public function testTraiterCSVCannotOpenFileThrowsException(): void
     {
@@ -1897,7 +2113,8 @@ class VictronCsvProcessorTest extends TestCase
     }
 
     /**
-     * Le fichier existe mais n'est pas lisible → exception « Impossible d'ouvrir le fichier CSV, le chemin n'existe pas. »
+     * Tests that traiterCSV() throws a RuntimeException when file permissions prevent opening.
+     * @return void
      */
     public function testTraiterCSVCannotOpenFileThrowsException2(): void
     {
@@ -1925,7 +2142,8 @@ class VictronCsvProcessorTest extends TestCase
     }
 
     /**
-     * Cas normal : deux jours complets – on vérifie que les dates de début/fin retournées sont correctes.
+     * Tests that traiterCSV() returns correct start and end dates after processing a CSV.
+     * @return void
      */
     public function testTraiterCSVReturnsCorrectDates(): void
     {
@@ -2045,7 +2263,8 @@ class VictronCsvProcessorTest extends TestCase
     }
 
     /**
-     * Fichier sans ligne de données – on s’attend à des dates nulles.
+     * Tests that traiterCSV() returns null dates when no data rows are present in the CSV file.
+     * @return void
      */
     public function testTraiterCSVNoDataRowsReturnsNullDates(): void
     {
@@ -2137,6 +2356,10 @@ class VictronCsvProcessorTest extends TestCase
         @rmdir(dirname($path));
     }
 
+    /**
+     * Tests that getPlagesHoraires() caches repository calls and only queries once.
+     * @return void
+     */
     public function testGetPlagesHorairesCachesRepositoryCallsOnlyOnce(): void
     {
         // ------------------------------------------------------------------
@@ -2183,6 +2406,11 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame($plageData, $first);
         $this->assertSame($plageData, $second);
     }
+
+    /**
+     * Tests that handleBattery() correctly updates the temperature min and max values when numeric inputs are provided.
+     * @return void
+     */
     public function testHandleBatteryTemperatureNumericUpdatesMinMax(): void
     {
         $processor = $this->createProcessor();
@@ -2212,7 +2440,11 @@ class VictronCsvProcessorTest extends TestCase
         $this->assertSame(20.0, $donnees['batterie']['temp_min']);
         $this->assertSame(30.0, $donnees['batterie']['temp_max']);
     }
-    
+
+    /**
+     * Tests that sauvegarderJour() maps all fields correctly to the Jour entity, including handling zero values and null timestamps.
+     * @return void
+     */
     public function testSauvegarderJourMapsAllFieldsIncludingZeroValues(): void
     {
         // ------------------------------------------------------------------
