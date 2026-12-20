@@ -53,25 +53,34 @@
         <!-- ===== Vue d'ensemble ===== -->
         <div class="tab-panel active" id="panel-overview">
 
+            <!-- === Statistiques globales === -->
             <section class="stats-grid">
                 <article class="stat-card">
                     <h2>Production</h2>
                     <div class="stat-value"><span id="production">---</span> <span class="stat-unit">kWh</span></div>
                 </article>
+
                 <article class="stat-card">
                     <h2>Consommation</h2>
                     <div class="stat-value"><span id="consumption">---</span> <span class="stat-unit">kWh</span></div>
                 </article>
+
+                <!-- Auto‑consommation directe (PV → maison) -->
                 <article class="stat-card">
                     <h2>Énergie autoconsommée</h2>
-                    <div class="stat-value"><span id="self-kwh">---</span> <span class="stat-unit">kWh</span></div>
+                    <div class="stat-value"><span id="self-kwh-direct">---</span> <span class="stat-unit">kWh</span>
+                    </div>
                 </article>
+
+                <!-- Énergie importée depuis le réseau -->
                 <article class="stat-card">
                     <h2>Énergie importée</h2>
                     <div class="stat-value"><span id="imported">---</span> <span class="stat-unit">kWh</span></div>
                 </article>
+
             </section>
 
+            <!-- === Graphique === -->
             <section class="section">
                 <div class="section-header">
                     <h2>Graphique</h2>
@@ -82,23 +91,29 @@
                 </div>
             </section>
 
+            <!-- === Détails de la période === -->
             <section class="section">
                 <h2>Détails de la période</h2>
                 <div class="details-grid">
+
                     <div class="detail-item"><span>Production moyenne journalière</span>
                         <strong><span id="average-production">---</span> kWh</strong>
                     </div>
+
                     <div class="detail-item"><span>Meilleure journée</span>
                         <strong><span id="best-day">--/--/----</span></strong>
                     </div>
+
                     <div class="detail-item"><span>Production maximale</span>
                         <strong><span id="max-production">---</span> kWh</strong>
                     </div>
+
                     <div class="detail-item"><span>Part de la conso couverte par le solaire</span>
                         <strong><span id="self-consumption">---</span> %</strong>
                     </div>
                 </div>
             </section>
+
         </div>
 
         <!-- ===== Rentabilité ===== -->
@@ -106,7 +121,8 @@
             <section class="section">
                 <h2>Paramètres de calcul</h2>
                 <form class="params" onsubmit="return false">
-                    <label>Puissance de l'abonnement<select data-param="puissance" id="liste-puiss-renta"></select></label>
+                    <label>Puissance de l'abonnement<select data-param="puissance"
+                            id="liste-puiss-renta"></select></label>
                 </form>
             </section>
             <section class="stats-grid" id="kpi-profit"></section>
