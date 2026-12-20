@@ -142,6 +142,7 @@ function globalView(dataPeriod) {
     let totalProd = 0;          // kWh
     let totalCons = 0;          // kWh
     let totalImport = 0;          // kWh
+    let totalExport = 0;          // kWh (si besoin)
     let totalDirectSelfCons = 0;  // kWh (PV → maison directement)
 
     let maxProd = 0;
@@ -168,6 +169,7 @@ function globalView(dataPeriod) {
         totalProd += dailyProd;
         totalCons += dailyCons;
         totalImport += dailyImp;
+        totalExport += dailyExp;
         totalDirectSelfCons += dailyDirectSelfCons;
 
         /* ----- jour de pic production ----- */
@@ -187,17 +189,18 @@ function globalView(dataPeriod) {
         : 0;
 
     /* ---------- Mise à jour du DOM ---------- */
-    document.getElementById('production').textContent = round2(totalProd) + ' kWh';
-    document.getElementById('consumption').textContent = round2(totalCons) + ' kWh';
-    document.getElementById('imported').textContent = round2(totalImport) + ' kWh';
+    document.getElementById('production').textContent = round2(totalProd) + ' kWh';
+    document.getElementById('consumption').textContent = round2(totalCons) + ' kWh';
+    document.getElementById('imported').textContent = round2(totalImport) + ' kWh';
 
-    document.getElementById('self-kwh-direct').textContent = round2(totalDirectSelfCons) + ' kWh';
-    document.getElementById('auto-consumption-direct').textContent = pctDirectSelfCons + ' %';
+    document.getElementById('self-kwh-direct').textContent = round2(totalDirectSelfCons) + ' kWh';
+    document.getElementById('self-consumption').textContent = pctDirectSelfCons + ' %';
 
-    document.getElementById('average-production').textContent = avgProd + ' kWh/jour';
-    document.getElementById('max-production').textContent = round2(maxProd) + ' kWh';
+    document.getElementById('average-production').textContent = avgProd + ' kWh/jour';
+    document.getElementById('max-production').textContent = round2(maxProd) + ' kWh';
     document.getElementById('best-day').textContent = bestProdDayStr;
 }
+
 
 const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
     type: 'line',
