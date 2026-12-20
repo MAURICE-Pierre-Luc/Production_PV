@@ -169,7 +169,6 @@ function globalView(dataPeriod) {
         totalProd += dailyProd;
         totalCons += dailyCons;
         totalImport += dailyImp;
-        totalExport += dailyExp;
         totalDirectSelfCons += dailyDirectSelfCons;
 
         /* ----- jour de pic production ----- */
