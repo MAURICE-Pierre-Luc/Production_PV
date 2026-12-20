@@ -277,8 +277,8 @@ function rentabilityView(dataPeriod, tarifPeriod, puissance) {
 
         /* ──────────────────────  Auto‑consommation directe (PV → maison) ─────── */
         // Le PV ne peut consommer que ce qui est produit
-        const autoConsHC = Math.min(prodHC, consHC);
-        const autoConsHP = Math.min(prodHP, consHP);
+        const autoConsHC = consHC - impHC;
+        const autoConsHP = consHP - impHP;
 
         /* ──────────────────────  Coûts journaliers ─────────────────────── */
         const dailyCostProd = prodHC * tarifHC + prodHP * tarifHP;   // revenu / valeur PV
