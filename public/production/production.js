@@ -142,7 +142,7 @@ function globalView(dataPeriod) {
     let totalProd = 0;          // kWh
     let totalCons = 0;          // kWh
     let totalImport = 0;          // kWh
-    let totalDirectSelfCons = 0;  // kWh (PV → maison directement)
+    let totalAutoCons = 0;  // kWh (PV → maison directement)
 
     let maxProd = 0;
     let bestProdDayStr = '';      // string « dd/mm/yyyy »
@@ -161,20 +161,20 @@ function globalView(dataPeriod) {
         const dailyCons = consHC + consHP;          // kWh maison
         const dailyImp = impHC + impHP;            // kWh importé
 
-        /* ----- auto‑consommation directe (PV → maison) ----- */
-        const dailyDirectSelfCons = Math.min(dailyProd, dailyCons);
+        /* ----- auto‑consommation ----- */
+        const dailyAutoCons = dailyCons - dailyImp;
 
         /* ----- accumulation ----- */
         totalProd += dailyProd;
         totalCons += dailyCons;
         totalImport += dailyImp;
-        totalDirectSelfCons += dailyDirectSelfCons;
+        totalAutoCons += dailyAutoCons;
 
         chartGlobalView.data.labels.push(entry.dateJour);
         chartGlobalView.data.datasets[0].data.push(dailyProd);
         chartGlobalView.data.datasets[1].data.push(dailyCons);
         chartGlobalView.data.datasets[2].data.push(dailyImp);
-        chartGlobalView.data.datasets[3].data.push(dailyDirectSelfCons);
+        chartGlobalView.data.datasets[3].data.push(dailyAutoCons);
 
         /* ----- jour de pic production ----- */
         if (dailyProd > maxProd) {
@@ -191,7 +191,7 @@ function globalView(dataPeriod) {
 
     const avgProd = round2(totalProd / nDays);
     const pctDirectSelfCons = totalProd > 0
-        ? round2((totalDirectSelfCons / totalProd) * 100)
+        ? round2((totalAutoCons / totalProd) * 100)
         : 0;
 
     /* ---------- Mise à jour du DOM ---------- */
@@ -199,14 +199,13 @@ function globalView(dataPeriod) {
     document.getElementById('consumption').textContent = round2(totalCons);
     document.getElementById('imported').textContent = round2(totalImport);
 
-    document.getElementById('self-kwh-direct').textContent = round2(totalDirectSelfCons);
+    document.getElementById('self-kwh-direct').textContent = round2(totalAutoCons);
     document.getElementById('self-consumption').textContent = pctDirectSelfCons;
 
     document.getElementById('average-production').textContent = avgProd;
     document.getElementById('max-production').textContent = round2(maxProd);
     document.getElementById('best-day').textContent = bestProdDayStr;
 }
-
 
 const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
     type: 'line',
