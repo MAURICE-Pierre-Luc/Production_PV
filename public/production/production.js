@@ -142,7 +142,6 @@ function globalView(dataPeriod) {
     let totalProd = 0;          // kWh
     let totalCons = 0;          // kWh
     let totalImport = 0;          // kWh
-    let totalExport = 0;          // kWh (si besoin)
     let totalDirectSelfCons = 0;  // kWh (PV → maison directement)
 
     let maxProd = 0;
@@ -171,12 +170,20 @@ function globalView(dataPeriod) {
         totalImport += dailyImp;
         totalDirectSelfCons += dailyDirectSelfCons;
 
+        chartGlobalView.data.labels.push(entry.dateJour);
+        chartGlobalView.data.datasets[0].data.push(dailyProd);
+        chartGlobalView.data.datasets[1].data.push(dailyCons);
+        chartGlobalView.data.datasets[2].data.push(dailyImp);
+        chartGlobalView.data.datasets[3].data.push(dailyDirectSelfCons);
+
         /* ----- jour de pic production ----- */
         if (dailyProd > maxProd) {
             maxProd = dailyProd;
             bestProdDayStr = new Date(entry.dateJour).toLocaleDateString('fr-FR');
         }
     });
+
+    chartGlobalView.update();
 
     /* ---------- Calculs finaux ---------- */
     const nDays = dataPeriod.length;
@@ -188,15 +195,15 @@ function globalView(dataPeriod) {
         : 0;
 
     /* ---------- Mise à jour du DOM ---------- */
-    document.getElementById('production').textContent = round2(totalProd) + ' kWh';
-    document.getElementById('consumption').textContent = round2(totalCons) + ' kWh';
-    document.getElementById('imported').textContent = round2(totalImport) + ' kWh';
+    document.getElementById('production').textContent = round2(totalProd);
+    document.getElementById('consumption').textContent = round2(totalCons);
+    document.getElementById('imported').textContent = round2(totalImport);
 
-    document.getElementById('self-kwh-direct').textContent = round2(totalDirectSelfCons) + ' kWh';
-    document.getElementById('self-consumption').textContent = pctDirectSelfCons + ' %';
+    document.getElementById('self-kwh-direct').textContent = round2(totalDirectSelfCons);
+    document.getElementById('self-consumption').textContent = pctDirectSelfCons;
 
-    document.getElementById('average-production').textContent = avgProd + ' kWh/jour';
-    document.getElementById('max-production').textContent = round2(maxProd) + ' kWh';
+    document.getElementById('average-production').textContent = avgProd;
+    document.getElementById('max-production').textContent = round2(maxProd);
     document.getElementById('best-day').textContent = bestProdDayStr;
 }
 
