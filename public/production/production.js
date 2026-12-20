@@ -86,7 +86,6 @@ function emptyGraphs() {
     });
 }
 
-
 document.getElementById('apply-period').addEventListener("click", async () => {
     try {
         let dateDebut = document.getElementById('start-date').value;
@@ -133,76 +132,71 @@ document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click',
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + btn.dataset.tab));
 }));
 
-
-
-// Fonction pour la vue globale
+/**
+ * Calcule les indicateurs globaux d’une série de données journalières.
+ *
+ * @param {Array<Object>} dataPeriod  – Tableau d’objets JSON (ex. la réponse API)
+ */
 function globalView(dataPeriod) {
+    /* ---------- Accumulateurs ---------- */
+    let totalProd = 0;          // kWh
+    let totalCons = 0;          // kWh
+    let totalImport = 0;          // kWh
+    let totalDirectSelfCons = 0;  // kWh (PV → maison directement)
 
-    chartGlobalView.data.datasets.forEach(dataset => { dataset.data = []; });
+    let maxProd = 0;
+    let bestProdDayStr = '';      // string « dd/mm/yyyy »
 
-    let totalProductionElement = document.getElementById('production');
-    let totalConsommationElement = document.getElementById('consumption');
-    let totalAutoConsommationElement = document.getElementById('self-kwh');
-    let totalImportElement = document.getElementById('imported');
-    let averageDailyProductionElement = document.getElementById('average-production');
-    let maximumDayProductionElement = document.getElementById('max-production');
-    let bestProductionDayElement = document.getElementById('best-day');
-    let autoConsommationElement = document.getElementById('self-consumption');
+    /* ---------- Parcours quotidien ---------- */
+    dataPeriod.forEach(entry => {
+        const prodHC = Number(entry.production.energieHC) ?? 0;
+        const prodHP = Number(entry.production.energieHP) ?? 0;
+        const consHC = Number(entry.consommation.energieConsommeeHC) ?? 0;
+        const consHP = Number(entry.consommation.energieConsommeeHP) ?? 0;
+        const impHC = Number(entry.reseau.energieImporteeHC) ?? 0;
+        const impHP = Number(entry.reseau.energieImporteeHP) ?? 0;
 
-    var totalProduction = 0;
-    var totalConsommation = 0;
-    var totalImport = 0;
-    var totalAutoConsommation = 0;
+        /* ----- valeurs quotidiennes ----- */
+        const dailyProd = prodHC + prodHP;          // kWh PV
+        const dailyCons = consHC + consHP;          // kWh maison
+        const dailyImp = impHC + impHP;            // kWh importé
 
-    let dailyProduction = 0;
-    let dailyConsommation = 0;
-    let dailyImport = 0;
-    let dailyAutoConsommation = 0;
+        /* ----- auto‑consommation directe (PV → maison) ----- */
+        const dailyDirectSelfCons = Math.min(dailyProd, dailyCons);
 
-    let maxProduction = 0;
-    let bestProductionDay = new Date();
+        /* ----- accumulation ----- */
+        totalProd += dailyProd;
+        totalCons += dailyCons;
+        totalImport += dailyImp;
+        totalDirectSelfCons += dailyDirectSelfCons;
 
-    dataPeriod.forEach(element => {
-
-        dailyProduction = Number(element.production.energieHC ?? 0) + Number(element.production.energieHP ?? 0);
-        dailyConsommation = Number(element.consommation.energieConsommeeHC ?? 0) + Number(element.consommation.energieConsommeeHP ?? 0);
-        dailyImport = Number(element.reseau.energieImporteeHC ?? 0) + Number(element.reseau.energieImporteeHP ?? 0);
-        dailyAutoConsommation = Math.trunc((dailyConsommation - dailyImport) * 100) / 100;
-
-        totalProduction += dailyProduction;
-        totalConsommation += dailyConsommation;
-        totalImport += dailyImport;
-
-        chartGlobalView.data.labels.push(element.dateJour);
-        chartGlobalView.data.datasets[0].data.push(dailyProduction);
-        chartGlobalView.data.datasets[1].data.push(dailyConsommation);
-        chartGlobalView.data.datasets[2].data.push(dailyImport);
-        chartGlobalView.data.datasets[3].data.push(dailyAutoConsommation);
-
-        if (dailyProduction > maxProduction) {
-            maxProduction = dailyProduction;
-            bestProductionDay = new Date(element.dateJour);
+        /* ----- jour de pic production ----- */
+        if (dailyProd > maxProd) {
+            maxProd = dailyProd;
+            bestProdDayStr = new Date(entry.dateJour).toLocaleDateString('fr-FR');
         }
     });
 
-    chartGlobalView.update();
+    /* ---------- Calculs finaux ---------- */
+    const nDays = dataPeriod.length;
+    const round2 = x => Math.trunc(x * 100) / 100;      // arrondi à 2 décimales
 
-    totalProduction = Math.trunc(totalProduction * 100) / 100;
-    totalConsommation = Math.trunc(totalConsommation * 100) / 100;
-    totalImport = Math.trunc(totalImport * 100) / 100;
-    totalAutoConsommation = Math.trunc((totalConsommation - totalImport) * 100) / 100;
+    const avgProd = round2(totalProd / nDays);
+    const pctDirectSelfCons = totalProd > 0
+        ? round2((totalDirectSelfCons / totalProd) * 100)
+        : 0;
 
+    /* ---------- Mise à jour du DOM ---------- */
+    document.getElementById('production').textContent = round2(totalProd) + ' kWh';
+    document.getElementById('consumption').textContent = round2(totalCons) + ' kWh';
+    document.getElementById('imported').textContent = round2(totalImport) + ' kWh';
 
-    totalProductionElement.textContent = totalProduction;
-    totalConsommationElement.textContent = totalConsommation;
-    totalAutoConsommationElement.textContent = totalAutoConsommation;
-    totalImportElement.textContent = totalImport;
+    document.getElementById('self-kwh-direct').textContent = round2(totalDirectSelfCons) + ' kWh';
+    document.getElementById('auto-consumption-direct').textContent = pctDirectSelfCons + ' %';
 
-    averageDailyProductionElement.textContent = Math.trunc((totalProduction / dataPeriod.length) * 100) / 100;
-    maximumDayProductionElement.textContent = maxProduction;
-    bestProductionDayElement.textContent = bestProductionDay.toLocaleDateString('fr-FR');
-    autoConsommationElement.textContent = Math.trunc((totalProduction / totalConsommation) * 100 * 100) / 100;
-
+    document.getElementById('average-production').textContent = avgProd + ' kWh/jour';
+    document.getElementById('max-production').textContent = round2(maxProd) + ' kWh';
+    document.getElementById('best-day').textContent = bestProdDayStr;
 }
 
 const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
@@ -231,20 +225,26 @@ const chartGlobalView = new Chart(document.getElementById('chart-overview'), {
     }
 });
 
-
-// Fonction pour la vue de rentabilite
-
 const listePuissanceRenta = document.getElementById('liste-puiss-renta');
 
+/**
+ * Affiche les rentabilités journalières / cumulées.
+ *
+ * @param {Array<Object>} dataPeriod   – Tableau d’objets JSON (ex. la réponse API)
+ * @param {Array<Object>} tarifPeriod  – Liste des tarifs (pour `trouverTarif`)
+ * @param {number} puissance          – Puissance de l'abonnement (en kVA)
+ */
 function rentabilityView(dataPeriod, tarifPeriod, puissance) {
 
-    let labels = [];
-    let dataAutoConsommation = [];
-    let dataReseau = [];
-    let dataVE = [];
-    let dataCumulSans = [];
-    let dataCumulAvec = [];
+    /* ──────────────────────  Données pour les graphiques  ────────────────────── */
+    const labels = [];
+    const dataAutoConsommation = [];   // Économies journalières (auto‑consommation)
+    const dataReseau = [];   // Coût d’import journalier
+    const dataVE = [];   // Coût d’usage du VE (si besoin)
+    const dataCumulSans = [];   // Facture sans auto‑production (tout acheté)
+    const dataCumulAvec = [];   // Facture avec auto‑production
 
+    /* ──────────────────────  Accumulateurs  ────────────────────── */
     let totalAutoConsommation = 0;
     let totalReseau = 0;
     let totalVE = 0;
@@ -252,86 +252,96 @@ function rentabilityView(dataPeriod, tarifPeriod, puissance) {
     let cumulSans = 0;
     let cumulAvec = 0;
 
+    /* ──────────────────────  Parcours quotidien  ────────────────────── */
+    dataPeriod.forEach(entry => {
 
-    dataPeriod.forEach(element => {
+        // ----- Valeurs quotidiennes (HC + HP) -----
+        const prodHC = Number(entry.production.energieHC ?? 0);
+        const prodHP = Number(entry.production.energieHP ?? 0);
+        const consHC = Number(entry.consommation.energieConsommeeHC ?? 0);
+        const consHP = Number(entry.consommation.energieConsommeeHP ?? 0);
+        const impHC = Number(entry.reseau.energieImporteeHC ?? 0);
+        const impHP = Number(entry.reseau.energieImporteeHP ?? 0);
 
-        const dailyProductionHC = Number(element.production.energieHC ?? 0);
-        const dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
-        const dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
-        const dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
-        const dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
+        /* ──────────────────────  Tarifs ────────────────────── */
+        const tarifHC = Number(trouverTarif(tarifPeriod, entry.dateJour, entry.couleur, puissance, "HC"));
+        const tarifHP = Number(trouverTarif(tarifPeriod, entry.dateJour, entry.couleur, puissance, "HP"));
 
+        /* ──────────────────────  Auto‑consommation directe (PV → maison) ─────── */
+        // Le PV ne peut consommer que ce qui est produit
+        const autoConsHC = Math.min(prodHC, consHC);
+        const autoConsHP = Math.min(prodHP, consHP);
 
-        const dailyProductionHP = Number(element.production.energieHP ?? 0);
-        const dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
-        const dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
-        const dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
-        const dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
+        /* ──────────────────────  Coûts journaliers ─────────────────────── */
+        const dailyCostProd = prodHC * tarifHC + prodHP * tarifHP;   // revenu / valeur PV
+        const dailyCostConsumption = consHC * tarifHC + consHP * tarifHP;
+        const dailyCostImport = impHC * tarifHC + impHP * tarifHP;
 
-        const tarifHC = Number(trouverTarif(tarifPeriod, element.dateJour, element.couleur, Number(puissance), "HC"));
-        const tarifHP = Number(trouverTarif(tarifPeriod, element.dateJour, element.couleur, Number(puissance), "HP"));
+        // Économies grâce à l’auto‑consommation
+        const dailyCostAutoConsommation = autoConsHC * tarifHC + autoConsHP * tarifHP;
 
-
-        const dailyCostProd = Number(dailyProductionHC * tarifHC) + Number(dailyProductionHP * tarifHP);
-        const dailyCostCosnommation = Number(dailyConsommationHC * tarifHC) + Number(dailyConsommationHP * tarifHP);
-        const dailyCostImport = Number(dailyImportHC * tarifHC) + Number(dailyImportHP * tarifHP);
-        const dailyCostAutoConsommation = Number(dailyAutoConsommationHC * tarifHC) + Number(dailyAutoConsommationHP * tarifHP);
-        const dailyCostVE = Number(dailyVEHC * tarifHC) + Number(dailyVEHP * tarifHP);
-
-
-        // Graphique journalier (barres empilées)
-        labels.push(element.dateJour);
+        /* ----- Valeurs pour les graphiques (barres empilées) ----- */
+        labels.push(entry.dateJour);
         dataAutoConsommation.push(Math.trunc(dailyCostAutoConsommation * 100) / 100);
         dataReseau.push(Math.trunc(dailyCostImport * 100) / 100);
+
+        // Si vous avez besoin du VE
+        const veHC = Number(entry.vehiculeElectrique.energieHC ?? 0);
+        const veHP = Number(entry.vehiculeElectrique.energieHP ?? 0);
+        const dailyCostVE = (veHC + veHP) * ((tarifHC + tarifHP) / 2);
         dataVE.push(Math.trunc(dailyCostVE * 100) / 100);
 
-        // Totaux pour le doughnut
+        /* ----- Totaux pour le doughnut (rentabilité globale) ----- */
         totalAutoConsommation += dailyCostAutoConsommation;
         totalReseau += dailyCostImport;
         totalVE += dailyCostVE;
 
-        // Facture cumulée : sans autoproduction = tout acheté au réseau, avec = seulement l'import
-        cumulSans += dailyCostCosnommation;
-        cumulAvec += dailyCostImport;
+        /* ----- Facture cumulée : sans auto‑production / avec auto‑production ---- */
+        cumulSans += dailyCostConsumption;   // tout acheté
+        cumulAvec += dailyCostImport;        // import uniquement (PV remplace la consommation)
+
         dataCumulSans.push(Math.trunc(cumulSans * 100) / 100);
         dataCumulAvec.push(Math.trunc(cumulAvec * 100) / 100);
-
-
     });
 
-    // Graphique : valeur de la consommation par jour
+    /* ──────────────────────  Mise à jour des graphiques  ────────────────────── */
+    // Graphique journalier (barres empilées)
     chartDailyIndividualPrice.data.labels = labels;
-    chartDailyIndividualPrice.data.datasets[0].data = dataAutoConsommation;
-    chartDailyIndividualPrice.data.datasets[1].data = dataReseau;
-    chartDailyIndividualPrice.data.datasets[2].data = dataVE;
+    chartDailyIndividualPrice.data.datasets[0].data = dataAutoConsommation; // auto‑consommation
+    chartDailyIndividualPrice.data.datasets[1].data = dataReseau;           // import
+    chartDailyIndividualPrice.data.datasets[2].data = dataVE;              // VE (si besoin)
 
-    // Graphique : répartition globale
+    // Graphique de répartition globale (doughnut)
     chartGlobalIndividualPrice.data.datasets[0].data = [
         Math.trunc(totalAutoConsommation * 100) / 100,
         Math.trunc(totalReseau * 100) / 100,
         Math.trunc(totalVE * 100) / 100
     ];
 
-    // Graphique : facture cumulée
+    // Graphique de facture cumulée
     chartCumulativeCost.data.labels = labels;
-    chartCumulativeCost.data.datasets[0].data = dataCumulSans;
-    chartCumulativeCost.data.datasets[1].data = dataCumulAvec;
+    chartCumulativeCost.data.datasets[0].data = dataCumulSans;   // tout acheté
+    chartCumulativeCost.data.datasets[1].data = dataCumulAvec;   // avec auto‑production
 
+    /* ──────────────────────  Actualisation des graphiques  ────────────────────── */
     chartDailyIndividualPrice.update();
     chartGlobalIndividualPrice.update();
     chartCumulativeCost.update();
 }
 
+/* -------------------------------------------------------------------------- */
+/* Fonction utilitaire : trouve le tarif correspondant à une date, couleur,
+   puissance et type d’heure (HC / HP).                                           */
 function trouverTarif(tarifPeriod, dateRecherchee, couleurJour, puissance, typeHeure) {
     const date = new Date(dateRecherchee);
 
-    const element = tarifPeriod.find(element => {
-        const debut = new Date(element.dateDebut);
-        const fin = new Date(element.dateFin);
-
-        return date >= debut && date <= fin
-            && element.couleur === couleurJour && Number(element.puissance) === puissance
-            && element.type === typeHeure;
+    const element = tarifPeriod.find(el => {
+        const debut = new Date(el.dateDebut);
+        const fin = new Date(el.dateFin);
+        return date >= debut && date <= fin &&
+            el.couleur === couleurJour &&
+            Number(el.puissance) === puissance &&
+            el.type === typeHeure;
     });
 
     return element ? Number(element.tarif) : null;
@@ -354,7 +364,6 @@ function ajouterPuissances(puissances) {
 listePuissanceRenta.addEventListener("change", (event) => {
     rentabilityView(dataPeriod, tarifPeriod, Number(event.target.value));
 });
-
 
 const chartDailyIndividualPrice = new Chart(document.getElementById('chart-profit-split'), {
     type: 'bar',
@@ -426,80 +435,98 @@ const chartCumulativeCost = new Chart(document.getElementById('chart-cumul'), {
     }
 });
 
-// Fonction pour la vue autonomie
+/**
+ * Affiche les indicateurs d’autonomie (auto‑consommation, taux d’auto‑consommation, origine de la consommation) pour une période donnée.
+ *
+ * @param {Array<Object>} dataPeriod   – Tableau JSON contenant production, consommation, import, batterie, etc. (voir exemple ci‑dessus).
+ */
 function autonomyView(dataPeriod) {
 
-    let labels = [];
-    let dataAutoConsommation = [];
-    let dataReseau = [];
-    let dataVE = [];
-    let dataTaux = [];
-    let dataSOCMax = [];
-    let dataSOCMin = [];
-    let dataSOH = [];
+    /* ──────────────────────  Données pour les graphiques  ────────────────────── */
+    const labels = [];
+    const dataAutoConsommation = [];   // kWh auto‑consommés (PV → maison)
+    const dataReseau = [];   // kWh importés
+    const dataVE = [];   // kWh consommés par le VE
+    const dataTaux = [];   // % d’auto‑consommation
+    const dataSOCMax = [];   // SOC max (kWh ou %) – selon votre API
+    const dataSOCMin = [];   // SOC min
+    const dataSOH = [];   // SOH
 
+    /* ──────────────────────  Accumulateurs pour le doughnut  ────────────────────── */
     let totalAutoConsommation = 0;
     let totalReseau = 0;
     let totalVE = 0;
 
-    dataPeriod.forEach(element => {
+    /* ──────────────────────  Parcours quotidien  ────────────────────── */
+    dataPeriod.forEach(entry => {
 
-        const dailyConsommationHC = Number(element.consommation.energieConsommeeHC ?? 0);
-        const dailyImportHC = Number(element.reseau.energieImporteeHC ?? 0);
-        const dailyAutoConsommationHC = Math.trunc((dailyConsommationHC - dailyImportHC) * 100) / 100;
-        const dailyVEHC = Number(element.vehiculeElectrique.energieHC ?? 0);
+        /* ----- Production (HC + HP) ----- */
+        const prodHC = Number(entry.production?.energieHC ?? 0);
+        const prodHP = Number(entry.production?.energieHP ?? 0);
+        const production = prodHC + prodHP;
 
-        const dailyConsommationHP = Number(element.consommation.energieConsommeeHP ?? 0);
-        const dailyImportHP = Number(element.reseau.energieImporteeHP ?? 0);
-        const dailyAutoConsommationHP = Math.trunc((dailyConsommationHP - dailyImportHP) * 100) / 100;
-        const dailyVEHP = Number(element.vehiculeElectrique.energieHP ?? 0);
+        /* ----- Consommation & Import (HC + HP) ----- */
+        const consHC = Number(entry.consommation?.energieConsommeeHC ?? 0);
+        const consHP = Number(entry.consommation?.energieConsommeeHP ?? 0);
+        const consumption = consHC + consHP;
 
-        const dailyConsommation = dailyConsommationHC + dailyConsommationHP;
-        const dailyImport = dailyImportHC + dailyImportHP;
-        const dailyAutoConsommation = dailyAutoConsommationHC + dailyAutoConsommationHP;
-        const dailyVE = dailyVEHC + dailyVEHP;
+        const impHC = Number(entry.reseau?.energieImporteeHC ?? 0);
+        const impHP = Number(entry.reseau?.energieImporteeHP ?? 0);
+        const importNet = impHC + impHP;   // kWh achetés au réseau
 
-        const dailyTaux = dailyConsommation > 0 ? (dailyAutoConsommation / dailyConsommation) * 100 : 0;
+        /* ----- Véhicule électrique (optionnel) ----- */
+        const veHC = Number(entry.vehiculeElectrique?.energieHC ?? 0);
+        const veHP = Number(entry.vehiculeElectrique?.energieHP ?? 0);
+        const VE = veHC + veHP;
 
-        // A adapter selon le nom réel des champs batterie dans tes données
-        const dailySOCMax = Number(element.batterie?.socMax ?? 0);
-        const dailySOCMin = Number(element.batterie?.socMin ?? 0);
-        const dailySOH = Number(element.batterie?.soh ?? 0);
+        /* ----- Auto‑consommation directe : min(production, consumption) ----- */
+        const autoConsommation = Math.min(production, consumption);
 
-        // Graphique journalier (barres empilées)
-        labels.push(element.dateJour);
-        dataAutoConsommation.push(Math.trunc(dailyAutoConsommation * 100) / 100);
-        dataReseau.push(Math.trunc(dailyImport * 100) / 100);
-        dataVE.push(Math.trunc(dailyVE * 100) / 100);
+        /* ----- Taux d’auto‑consommation (en %) ----- */
+        const tauxAutoConso = consumption > 0
+            ? (autoConsommation / consumption) * 100
+            : 0;
 
-        // Taux d'autoconsommation
-        dataTaux.push(Math.trunc(dailyTaux * 10) / 10);
+        /* ----- Données batterie (SOC, SOH) ----- */
+        const socMax = Number(entry.batterie?.socMax ?? 0);
+        const socMin = Number(entry.batterie?.socMin ?? 0);
+        const soh = Number(entry.batterie?.soh ?? 0);
 
-        // Batterie
-        dataSOCMax.push(dailySOCMax);
-        dataSOCMin.push(dailySOCMin);
-        dataSOH.push(dailySOH);
+        /* ──────────────────────  Stockage pour les graphiques (barres empilées) ─── */
+        labels.push(entry.dateJour);
+        dataAutoConsommation.push(Math.trunc(autoConsommation * 100) / 100);   // kWh
+        dataReseau.push(Math.trunc(importNet * 100) / 100);                   // kWh
+        dataVE.push(Math.trunc(VE * 100) / 100);                              // kWh
 
-        // Totaux pour le doughnut
-        totalAutoConsommation += dailyAutoConsommation;
-        totalReseau += dailyImport;
-        totalVE += dailyVE;
+        /* ──────────────────────  Taux d’auto‑consommation (en %) ─────────── */
+        dataTaux.push(Math.trunc(tauxAutoConso * 10) / 10);
 
+        /* ──────────────────────  Batterie (SOC, SOH) ─────────────────────── */
+        dataSOCMax.push(socMax);
+        dataSOCMin.push(socMin);
+        dataSOH.push(soh);
+
+        /* ──────────────────────  Totaux pour le doughnut ------------------- */
+        totalAutoConsommation += autoConsommation;
+        totalReseau += importNet;
+        totalVE += VE;
     });
 
-    // Graphique : consommation par jour
+    /* ──────────────────────  Mise à jour des graphiques  ────────────────────── */
+
+    // Graphique : consommation journalière (PV → maison, réseau, VE)
     chartDailyConso.data.labels = labels;
     chartDailyConso.data.datasets[0].data = dataAutoConsommation;
     chartDailyConso.data.datasets[1].data = dataReseau;
     chartDailyConso.data.datasets[2].data = dataVE;
     chartDailyConso.update();
 
-    // Graphique : part couverte par l'autoproduction
+    // Graphique : taux d’auto‑consommation
     chartDailyAutoConso.data.labels = labels;
     chartDailyAutoConso.data.datasets[0].data = dataTaux;
     chartDailyAutoConso.update();
 
-    // Graphique : origine de la consommation
+    // Graphique : origine de la consommation (doughnut)
     chartOriginConso.data.datasets[0].data = [
         Math.trunc(totalAutoConsommation * 100) / 100,
         Math.trunc(totalReseau * 100) / 100,
@@ -507,17 +534,16 @@ function autonomyView(dataPeriod) {
     ];
     chartOriginConso.update();
 
-    // Graphique : SOC
+    // Graphique : SOC (max/min)
     chartBatterySOC.data.labels = labels;
-    chartBatterySOC.data.datasets[0].data = dataSOCMax;
-    chartBatterySOC.data.datasets[1].data = dataSOCMin;
+    chartBatterySOC.data.datasets[0].data = dataSOCMax;   // max
+    chartBatterySOC.data.datasets[1].data = dataSOCMin;   // min
     chartBatterySOC.update();
 
     // Graphique : SOH
     chartBatterySOH.data.labels = labels;
     chartBatterySOH.data.datasets[0].data = dataSOH;
     chartBatterySOH.update();
-
 }
 
 // Conso par Jour
