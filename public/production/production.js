@@ -488,7 +488,7 @@ function autonomyView(dataPeriod) {
         const VE = veHC + veHP;
 
         /* ----- Auto‑consommation directe : min(production, consumption) ----- */
-        const autoConsommation = Math.min(production, consumption);
+        const autoConsommation = consumption - importNet;
 
         /* ----- Taux d’auto‑consommation (en %) ----- */
         const tauxAutoConso = consumption > 0
